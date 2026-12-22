@@ -1,6 +1,15 @@
 /* =====================================================================
-   Sound — every effect is synthesised here, so the game ships with zero
-   audio files and still works with no internet (which the APK needs).
+   Sound.
+
+   The sounds are recordings of nothing: `tools/sounds.py` builds each one out
+   of what the thing is made of — bone on felt over a table, a turned disc on
+   a hollow walnut case, dice in a closed hand, paper let go of. They ship in
+   `snd/`, so the installed app still needs no network, and every one that is
+   heard often has three or four versions, because the same knock forty times
+   a match is how you can tell a machine is making it.
+
+   Until a file has arrived — or if it never does — the effect is synthesised
+   on the spot, so nothing is ever silent.
 
    Browsers refuse to start audio until the player touches something, so the
    context is created lazily and unlocked on the first gesture.
@@ -9,7 +18,7 @@
   "use strict";
 
   const KEY = "dominoMuted";
-  let ctx = null, master = null, unlocked = false;
+  let ctx = null, master = null, unlocked = 0;
 
   function muted() { return localStorage.getItem(KEY) === "1"; }
   function setMuted(v) {
@@ -27,20 +36,98 @@
     master = ctx.createGain();
     master.gain.value = muted() ? 0 : 0.9;
     master.connect(ctx.destination);
+    decodeAll();
     return ctx;
   }
-  // the first tap anywhere is what lets audio start
+  /* The first tap anywhere is what lets audio start. Asked again on every
+     touch: iPhone suspends the context whenever the app is left or a call
+     comes in, and a game that came back silent stayed silent. */
   function unlock() {
-    if (unlocked) return;
-    unlocked = true;
     const c = ensure();
-    if (c && c.state === "suspended") c.resume();
+    if (c && c.state !== "running" && c.resume) { const p = c.resume(); if (p && p.catch) p.catch(() => {}); }
+    if (!c || c.state !== "running") unlocked = Date.now();
   }
-  ["pointerdown", "keydown", "touchstart"].forEach((e) =>
+  ["pointerdown", "pointerup", "keydown", "touchend"].forEach((e) =>
     global.addEventListener(e, unlock, { once: false, passive: true }));
 
-  /* ---------------- building blocks ---------------- */
-  // a short burst of noise, shaped — this is what makes wood sound like wood
+  /* ---------------- the recordings ---------------- */
+  // name -> [file, how many versions, loudness]
+  const BANK = {
+    place: ["place", 4, 1], draw: ["draw", 3, .9], wash: ["wash", 1, .8],
+    checker: ["checker", 4, 1], lay: ["lay", 3, .8], take: ["take", 1, 1], boardOpen: ["boardOpen", 1, .95],
+    diceShake: ["diceShake", 1, .8], diceLand: ["diceLand", 3, 1], diceDouble: ["diceDouble", 1, .8],
+    card: ["card", 4, 1], deal: ["deal", 3, 1], shuffle: ["shuffle", 1, .85],
+    score: ["score", 1, .7], turn: ["turn", 1, .8], warn: ["warn", 1, .8], tick: ["tick", 1, .8], boom: ["boom", 1, .9],
+    tap: ["tap", 1, .8], handWin: ["handWin", 1, .85], handLose: ["handLose", 1, .8], win: ["win", 1, .95], lose: ["lose", 1, .85],
+  };
+  const LONG = ["wash", "boardOpen", "shuffle", "score", "diceDouble", "boom", "handWin", "handLose", "win", "lose"];
+  const COMMON = ["tap", "turn", "warn", "tick", "boom", "score", "handWin", "handLose", "win", "lose"];
+  const TABLES = {
+    bone: ["place", "draw", "wash"],
+    wood: ["checker", "lay", "take", "boardOpen", "diceShake", "diceLand", "diceDouble"],
+    card: ["card", "deal", "shuffle"],
+  };
+  const raw = {}, clips = {}, last = {};
+  let voice = {};
+
+  function fetchClip(name) {
+    const [file, n] = BANK[name];
+    for (let i = 0; i < n; i++) {
+      const id = file + (n > 1 ? i : "");
+      if (raw[id] || clips[id] || !global.fetch) continue;
+      raw[id] = "asked";
+      global.fetch("snd/" + id + (LONG.includes(name) ? ".mp3" : ".wav"))
+        .then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+        .then((b) => { raw[id] = b; decode(id); })
+        .catch(() => { raw[id] = null; });
+    }
+  }
+  function decode(id) {
+    const b = raw[id];
+    if (!ctx || !b || b === "asked") return;
+    raw[id] = "asked";
+    // the callback form: older WebViews and Safaris have no promise here
+    try { ctx.decodeAudioData(b, (a) => { clips[id] = a; }, () => {}); } catch (e) { /* synth it is */ }
+  }
+  function decodeAll() { Object.keys(raw).forEach(decode); }
+
+  /* What this table is made of. A screen says so once, and from then on only
+     its own sounds are carried — and `place` means a checker on wood where
+     there are checkers. */
+  function use(kind) {
+    voice = kind === "wood" ? { place: "checker" } : kind === "card" ? { place: "card" } : {};
+    (TABLES[kind] || []).concat(COMMON).forEach(fetchClip);
+  }
+
+  // things that are heard when they land, not when they are let go of
+  const LANDS = { place: 1, checker: 1, card: 1, take: 1 };
+  const lagOf = (name) => (LANDS[name] && global.Motion ? global.Motion.lag() : 0);
+
+  function clip(name, delay, rate, gain, length) {
+    const def = BANK[name];
+    if (!def || !ctx || ctx.state !== "running") return false;
+    const n = def[1];
+    let k = n > 1 ? Math.floor(Math.random() * n) : 0;
+    if (n > 1 && k === last[name]) k = (k + 1) % n;       // never the same one twice running
+    const buf = clips[def[0] + (n > 1 ? k : "")];
+    if (!buf) { if (raw[def[0] + (n > 1 ? k : "")] === null) fetchClip(name); return false; }   // it failed once: ask again
+    last[name] = k;
+    const t0 = ctx.currentTime + delay;
+    const s = ctx.createBufferSource(), g = ctx.createGain();
+    s.buffer = buf;
+    s.playbackRate.value = rate * (n > 1 ? .97 + Math.random() * .06 : 1);
+    g.gain.value = def[2] * gain * (n > 1 ? .85 + Math.random() * .15 : 1);
+    if (length && length < buf.duration) {
+      g.gain.setValueAtTime(g.gain.value, t0 + length * .8);
+      g.gain.linearRampToValueAtTime(0.0001, t0 + length);
+    }
+    s.connect(g); g.connect(master);
+    s.start(t0);
+    return true;
+  }
+
+  /* ---------------- building blocks, for when there is no file ---------------- */
+  let wait = 0;
   function noise(dur, freq, q, gain, decay, delay) {
     const c = ensure(); if (!c || muted()) return;
     const len = Math.max(1, Math.floor(c.sampleRate * dur));
@@ -52,12 +139,11 @@
     bp.frequency.value = freq; bp.Q.value = q;
     const g = c.createGain(); g.gain.value = gain;
     src.connect(bp).connect(g).connect(master);
-    src.start(c.currentTime + (delay || 0));
+    src.start(c.currentTime + wait + (delay || 0));
   }
-  // a plain tone with a soft attack and decay
   function tone(freq, dur, gain, type, delay, endFreq) {
     const c = ensure(); if (!c || muted()) return;
-    const t0 = c.currentTime + (delay || 0);
+    const t0 = c.currentTime + wait + (delay || 0);
     const o = c.createOscillator(); o.type = type || "sine";
     o.frequency.setValueAtTime(freq, t0);
     if (endFreq) o.frequency.exponentialRampToValueAtTime(endFreq, t0 + dur);
@@ -69,107 +155,55 @@
     o.start(t0); o.stop(t0 + dur + 0.02);
   }
 
-  /* ---------------- the game's voice ---------------- */
+  const knock = (f, v) => { noise(0.06, f, 1.2, 0.4 * v, 9); tone(170, 0.09, 0.22 * v, "triangle", 0, 105); };
   const S = {
-    // bone tile meeting the table: a bright clack over a low knock
-    place() { noise(0.09, 2100, 1.1, 0.5, 7); tone(190, 0.1, 0.28, "triangle", 0, 120); },
-    // taking from the boneyard — softer, duller
-    draw()  { noise(0.07, 1200, 1.4, 0.3, 9); tone(150, 0.08, 0.16, "sine", 0, 110); },
-    /* a card thrown onto the table: paper, not bone. A short breath of noise
-       high up for the flick, then a soft body under it — no clack, because a
-       card has no edge to give one. */
-    card()  { noise(0.055, 3400, 0.9, 0.30, 16); noise(0.09, 900, 1.6, 0.16, 7);
-              tone(240, 0.06, 0.09, "sine", 0.01, 170); },
-    // points scored: two bright notes, like the brass pin ringing
+    place() { knock(2100, 1); },
+    checker() { knock(1500, 1); },
+    take() { knock(1500, 1); noise(0.05, 1800, 1.2, 0.3, 9, 0.07); },
+    draw() { noise(0.07, 1200, 1.4, 0.3, 9); },
+    wash() { for (let i = 0; i < 9; i++) noise(0.03, 2200, 1.4, 0.12, 9, i * 0.09); },
+    card() { noise(0.055, 3400, 0.9, 0.30, 16); noise(0.09, 900, 1.6, 0.16, 7); },
+    deal() { noise(0.05, 2600, 1.0, 0.18, 12); },
+    shuffle() { for (let i = 0; i < 14; i++) noise(0.012, 3000, 1, 0.16, 8, i * 0.03); },
+    lay() { knock(1700, .5); },
     score() { tone(784, 0.16, 0.22, "triangle"); tone(1175, 0.22, 0.18, "triangle", 0.08); },
-    // your move
-    turn()  { tone(880, 0.14, 0.16, "sine"); },
-    // clock about to bite
-    warn()  { tone(330, 0.11, 0.2, "square"); },
-    // one second gone off a burning fuse. `urgency` 0..1 raises the pitch and
-    // bite as the seconds run out.
+    turn() { tone(880, 0.14, 0.16, "sine"); },
+    warn() { tone(330, 0.11, 0.2, "square"); },
     tick(urgency) {
       const u = Math.min(1, Math.max(0, urgency || 0));
       noise(0.035, 1400 + u * 2200, 3 + u * 3, 0.14 + u * 0.2, 14);
-      tone(520 + u * 460, 0.06 + u * 0.04, 0.1 + u * 0.16, "square");
     },
-    // the fuse burns out
-    boom() {
-      noise(0.5, 120, 0.6, 0.5, 2);
-      tone(90, 0.6, 0.35, "sine", 0, 45);
-      tone(140, 0.35, 0.2, "square", 0.02, 60);
-    },
-    // a hand ends — short and clear
-    handWin()  { tone(659, 0.16, 0.3, "triangle"); tone(880, 0.24, 0.26, "triangle", 0.1);
-                 noise(0.05, 3200, 1.4, 0.14, 10); },
+    boom() { noise(0.5, 120, 0.6, 0.5, 2); tone(90, 0.6, 0.35, "sine", 0, 45); },
+    handWin() { tone(659, 0.16, 0.3, "triangle"); tone(880, 0.24, 0.26, "triangle", 0.1); },
     handLose() { tone(392, 0.2, 0.26, "triangle"); tone(294, 0.3, 0.22, "triangle", 0.12); },
-
-    // the match ends — a proper fanfare you can't miss
-    win() {
-      const notes = [523, 659, 784, 1047, 1319];
-      notes.forEach((f, i) => {
-        tone(f, 0.3, 0.32, "triangle", i * 0.1);
-        tone(f * 2, 0.18, 0.1, "sine", i * 0.1);        // a little shimmer on top
-      });
-      // held major chord to finish on
-      [523, 659, 784, 1047].forEach((f) => tone(f, 0.9, 0.16, "triangle", 0.52));
-      // sparkles
-      for (let i = 0; i < 7; i++) noise(0.05, 3000 + Math.random() * 2500, 2, 0.11, 9);
-    },
-    lose() {
-      [440, 392, 330, 262].forEach((f, i) => tone(f, 0.34, 0.28, "triangle", i * 0.14));
-      tone(196, 1.0, 0.2, "sine", 0.56, 130);          // a slow sag at the end
-      tone(233, 0.9, 0.12, "triangle", 0.56);
-    },
-    /* ---- dice ----
-       Two bone cubes in a hand: a dozen little collisions, each a bright tick
-       over a hollow knock, thrown at slightly different moments so it rattles
-       rather than buzzes. `secs` is how long the throw takes, so the sound and
-       the picture end together. */
+    win() { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.4, 0.3, "triangle", i * 0.1)); },
+    lose() { [440, 392, 330, 262].forEach((f, i) => tone(f, 0.34, 0.28, "triangle", i * 0.14)); },
     diceShake(secs) {
       const dur = secs || 0.55;
-      const n = Math.round(11 * dur / 0.55);
-      for (let i = 0; i < n; i++) {
-        const t = (i / n) * dur * 0.92;
-        const bite = 0.5 + Math.random() * 0.5;
-        noise(0.026, 2300 + Math.random() * 2200, 2.2, 0.1 * bite, 13, t);
-        if (i % 2 === 0) tone(150 + Math.random() * 90, 0.05, 0.05, "triangle", t, 90);
-      }
+      for (let i = 0; i < 11; i++) noise(0.026, 2300 + Math.random() * 2200, 2.2, 0.08, 13, i / 11 * dur);
     },
-    /* Landing: the first hit is the loudest, then two smaller bounces as they
-       settle. Bone on wood — a sharp tick with a low knock under it. */
-    diceLand() {
-      [[0, 1], [0.085, 0.55], [0.155, 0.28]].forEach(([t, v]) => {
-        noise(0.055, 2600 - t * 3000, 1.3, 0.42 * v, 9, t);
-        tone(165 - t * 120, 0.09, 0.24 * v, "triangle", t, 105);
-      });
-    },
-    /* A wooden case being laid open: the hinge complains, the two halves come
-       down onto the table, and the whole thing settles. Low and unhurried —
-       this one plays once, when you sit down. */
-    boardOpen() {
-      noise(0.30, 420, 0.8, 0.10, 3, 0.02);          // the hinge
-      tone(70, 0.28, 0.20, "triangle", 0.10, 48);
-      noise(0.16, 260, 0.7, 0.34, 5, 0.30);          // the near half lands
-      tone(95, 0.20, 0.26, "triangle", 0.30, 55);
-      noise(0.16, 300, 0.7, 0.30, 5, 0.40);          // and the far half
-      tone(110, 0.18, 0.22, "triangle", 0.40, 62);
-      noise(0.10, 1600, 1.2, 0.10, 8, 0.52);         // the last shiver of it
-    },
-    // a checker set down on the felt during the lay-out: lighter than a move
-    lay() { noise(0.05, 1800, 1.3, 0.20, 9); tone(150, 0.06, 0.12, "sine", 0, 100); },
-
-    // a double is worth a little bell
+    diceLand() { [[0, 1], [0.085, 0.55], [0.155, 0.28]].forEach(([t, v]) => noise(0.055, 2600 - t * 3000, 1.3, 0.42 * v, 9, t)); },
     diceDouble() { tone(988, 0.16, 0.18, "triangle", 0.02); tone(1319, 0.22, 0.14, "sine", 0.1); },
-
-    // ui
-    tap()  { noise(0.03, 2600, 1.6, 0.18, 12); },
-    deal() { noise(0.06, 1500, 1.2, 0.22, 10); },
+    boardOpen() { noise(0.30, 420, 0.8, 0.10, 3, 0.1); noise(0.16, 260, 0.7, 0.34, 5, 1.4); },
+    tap() { noise(0.03, 2600, 1.6, 0.18, 12); },
   };
 
   function play(name, ...args) {
-    try { if (S[name]) S[name](...args); } catch (e) { /* audio must never break the game */ }
+    try {
+      name = voice[name] || name;
+      if (!S[name] || muted()) return;
+      // before the first touch there is nothing to play through, and asking
+      // for it anyway only queues a burst of old sounds for that first touch
+      if (!ensure() || (ctx.state !== "running" && Date.now() - unlocked > 400)) return;
+      const late = lagOf(name) / 1000;
+      const u = name === "tick" ? Math.min(1, Math.max(0, args[0] || 0)) : 0;
+      if (clip(name, late, 1 + u * .5, name === "tick" ? .6 + u * .6 : 1,
+               name === "diceShake" ? args[0] : 0)) return;
+      wait = late;
+      S[name](...args);
+    } catch (e) { /* audio must never break the game */ }
+    finally { wait = 0; }
   }
 
-  global.Sound = { play, muted, setMuted, toggle, unlock };
+  global.Sound = { play, muted, setMuted, toggle, unlock, use, lagOf: (n) => lagOf(voice[n] || n), names: Object.keys(S) };
 })(window);

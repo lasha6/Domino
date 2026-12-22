@@ -18,9 +18,11 @@
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
   <link rel="stylesheet" href="css/base.css" />
   <link rel="stylesheet" href="css/table.css" />
+  <link rel="stylesheet" href="css/ui.css" />
   <script src="js/progress.js"></script>
   <script src="js/theme.js"></script>
   <script src="js/i18n.js"></script>
+  <script src="js/ui.js"></script>
   <script src="js/viewport.js"></script>
   <script src="js/fullscreen.js"></script>
 </head>
@@ -36,7 +38,7 @@
         <span class="stat"><span class="k">ბაზარი</span><b id="bone">0</b></span>
         <span class="stat stake"><span class="k">ფსონი</span><b id="stakeLbl">—</b></span>
         <span class="stat coins"><span class="k">🪙</span><b id="coinLbl">—</b></span>
-        <span class="stat bankStat"><span class="k">⏱ ჩემი დრო</span><b id="myBank">—</b></span>
+        <span class="stat bankStat"><span class="k">⏱ <span class="lbl">ჩემი დრო</span></span><b id="myBank">—</b></span>
       </div>
       <div class="barEnd right">
       <button class="back sndBtn" id="sndBtn" onclick="toggleSound()" title="ხმა">🔊</button>
@@ -119,6 +121,7 @@
   <script src="js/tablelink.js"></script>
   <script src="js/auth.js"></script>
   <script src="js/ozi.js"></script>
+  <script src="js/motion.js"></script>
   <script src="js/render.js"></script>
   <script src="js/coins.js"></script>
   <script src="js/versus.js"></script>
@@ -232,8 +235,8 @@
         ? (size === 4 ? "🏆 თქვენ მოიგეთ!" : "🏆 შენ მოიგე!")
         : (size === 4 ? "მოწინააღმდეგე წყვილმა მოიგო" : "მოწინააღმდეგემ მოიგო");
       showResult(title,
-        "ანგარიში " + scores[t] + " : " + scores[1 - t]
-        + " · " + (c.delta > 0 ? "🪙 +" : "🪙 ") + c.delta
+        (scores ? "ანგარიში " + scores[t] + " : " + scores[1 - t] + " · " : "")
+        + "" + (c.delta > 0 ? "🪙 +" : "🪙 ") + c.delta
         + "  (ბალანსი " + Coins.format(c.after) + ")", youWon);
     });
 
@@ -396,7 +399,27 @@
       socket.emit("play", { tile:S.hand[selIdx], side });
       selIdx = null;
     }
-    function drawSlot(i){ socket.emit("draw", { slot:i }); }
+    let drawnFrom = null, drawnAt = 0;
+    function drawSlot(i){
+      const el = document.querySelectorAll("#bonegrid .slot")[i];
+      const t = el && el.querySelector(".domino");
+      drawnFrom = t ? Motion.box(t) : null; drawnAt = Date.now();
+      socket.emit("draw", { slot:i });
+    }
+    /* Where a tile that was not on the table a moment ago has come from: out of
+       the hand of whoever moved last, or dealt or drawn. */
+    let wasTurn = null;
+    function comesFrom(tile, slot){
+      if (slot === "hand" && drawnFrom && Date.now() - drawnAt < 2500) {
+        const r = drawnFrom; drawnFrom = null; return { rect: r, flip: true };
+      }
+      const el = slot === "table"
+        ? document.querySelector('#ophand [data-seat="' + wasTurn + '"] .fan') || document.querySelector("#ophand .fan")
+        : document.getElementById("board");
+      if (!el) return null;
+      const r = Motion.box(el), h = slot === "table" ? 30 : 60;
+      return { rect: { left: r.left + r.width/2 - h/4, top: r.top + r.height/2 - h/2, width: h/2, height: h }, flip: true };
+    }
     /* The back arrow asks first. Walking away by accident keeps your chair —
        the server holds it and the front page offers the way back — so giving it
        up has to be something you said yes to. */
@@ -444,7 +467,7 @@
     function startClock(secs, label, overtime, bank, seat){
       clockLabel = label; inOvertime = !!overtime;
       bankLeft = bank; bankSeat = seat;
-      if(secs == null){ stopClock(); document.getElementById("turnPill").textContent = label; return; }
+      if(secs == null){ stopClock(); TurnRing.pill(document.getElementById("turnPill"), label, null); return; }
       clockLeft = secs; paintClock();
       if(clockTimer) return;
       clockTimer = setInterval(()=>{
@@ -466,7 +489,7 @@
     let warned = false;
     function paintClock(){
       const pill = document.getElementById("turnPill");
-      pill.textContent = clockLabel + " · " + clockLeft;
+      TurnRing.pill(pill, clockLabel, clockLeft);
       pill.classList.toggle("overtime", inOvertime);
       pill.classList.toggle("urgent", !inOvertime && clockLeft <= 7);
       // one nudge when my own clock gets tight, and again when the bank opens
@@ -510,7 +533,8 @@
       return { side, pts };
     }
 
-    let prevMyTurn = false;
+    let prevMyTurn = false, roundHeard = null, held = 0;
+    Sound.use("bone");
     function render(){
       if(!S) return;
       renderCoins();
@@ -520,9 +544,12 @@
       const myTeam = (S.myTeam != null) ? S.myTeam : S.seat;
       const others = (S.seats || []).filter(p => p.rel !== 0).sort((a,b) => a.rel - b.rel);
       const mine = (S.seats || []).find(p => p.rel === 0);
+      const full = S.bankFull || 150;
       if (mine && mine.reserve != null) {
         const el = document.getElementById("myBank");
         el.textContent = mmss(mine.reserve);
+        // a full bank is furniture: it turns up once it has started going
+        el.parentElement.style.display = mine.reserve < full ? "" : "none";
         el.parentElement.classList.toggle("low", mine.reserve <= 30);
       }
       const foes = others.filter(p => p.team !== myTeam);
@@ -548,13 +575,13 @@
 
       const pill = document.getElementById("turnPill");
       const active = (S.seats || []).find(p => p.turn);
-      const who = S.myTurn ? "შენი სვლაა" : "მოწინააღმდეგის სვლა";
+      const who = S.myTurn ? "შენი სვლა" : "მოწინააღმდეგის სვლა";
       if (S.phase === "over")          { pill.textContent = "დასრულდა"; pill.classList.remove("mine"); stopClock(); }
       else if (S.phase === "roundEnd") { pill.textContent = "ხელი დასრულდა"; pill.classList.remove("mine"); stopClock(); }
       else if (S.overtimeLeft != null) {
         // the turn clock is gone — the bank is draining now
         pill.classList.toggle("mine", !!S.myTurn);
-        startClock(S.overtimeLeft, S.myTurn ? "მარაგი იხარჯება!" : who + " (მარაგი)",
+        startClock(S.overtimeLeft, S.myTurn ? "მარაგი იხარჯება!" : "მათი მარაგი",
           true, active ? active.reserve : null, active ? active.seat : null);
       }
       else { pill.classList.toggle("mine", !!S.myTurn); startClock(S.moveLeft, who); }
@@ -573,7 +600,7 @@
           seat: p.seat, name: p.name, count: p.count, turn: !!p.turn,
           bot: !!p.bot, away: !!p.away, verified: !!p.verified,
           mate: S.size === 4 && p.team === myTeam,
-          bank: p.reserve != null ? "⏱ " + mmss(p.reserve) : null,
+          bank: p.reserve != null && p.reserve < full ? "⏱ " + mmss(p.reserve) : null,
           bankLow: p.reserve != null && p.reserve <= 30,
           show: shown ? shown.tiles.map((t) => Tiles.domV(t[0], t[1])).join("") : null,
         };
@@ -604,6 +631,12 @@
         d.onclick = () => onTileClick(i);
         mh.appendChild(d);
       });
+      // a new hand is washed and dealt; within a hand every tile keeps its place
+      if (S.hand && S.round !== roundHeard) { roundHeard = S.round; Motion.forget("ozi"); Sound.play("wash"); }
+      else if (S.hand && S.hand.length > held && held > 0) Sound.play("draw");
+      held = (S.hand || []).length;
+      Tiles.carry("ozi", document.getElementById("board"), mh, comesFrom, true);
+      wasTurn = active ? active.seat : null;
 
       /* Last of all, once the screen has been redrawn: a hint measures the
          thing it points at, and before this it is where it was a state ago —

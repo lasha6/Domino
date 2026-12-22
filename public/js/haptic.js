@@ -50,6 +50,7 @@
      a way nobody can name. */
   const FOR_SOUND = {
     place: "place", card: "place", draw: "tap", lay: "place",
+    wash: null, shuffle: null, checker: "place", take: "take",
     diceLand: "dice", diceDouble: "dice",
     turn: "turn", warn: "warn", boom: "warn", tick: null,
     win: "win", lose: "lose", handWin: "tap", handLose: "tap",
@@ -63,7 +64,9 @@
     const play = global.Sound.play.bind(global.Sound);
     global.Sound.play = function (name) {
       const pattern = FOR_SOUND[name];
-      if (pattern) buzz(pattern);
+      /* A piece carried to its place is felt when it lands, like it is heard. */
+      const late = pattern && global.Sound.lagOf ? global.Sound.lagOf(name) : 0;
+      if (late) setTimeout(() => buzz(pattern), late); else if (pattern) buzz(pattern);
       return play.apply(null, arguments);
     };
     return true;

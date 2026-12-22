@@ -122,7 +122,9 @@
       turn: 0,                  // whose lead it is
       lead: null,               // { seat, cards }
       answers: [],              // what the others have put down, in play order
-      answerSoFar: null,        // cards the answering player already has down
+      down: [],                 // per seat: cards already on the table that a
+                                // malutka turned back and that count as an answer
+      answerSoFar: null,        // the same for the one who led, by itself
       answerBy: null,
       phase: "play",            // play | roundOver | over
       round: 1,
@@ -151,7 +153,7 @@
   const oneSuit = (cards) => cards.every((c) => suitOf(c) === suitOf(cards[0]));
 
   function canLead(g, seat, cards) {
-    if (g.phase !== "play" || g.lead || g.turn !== seat) return false;
+    if (g.phase !== "play" || g.lead || g.turn !== seat || g.bid.pending) return false;
     if (!cards.length || cards.length > g.hands[seat].length) return false;
     if (!oneSuit(cards)) return false;
     return holdsAll(g.hands[seat], cards);
@@ -201,7 +203,7 @@
 
   function canMalutka(g, seat, allowAnySuit) {
     const hand = g.hands[seat];
-    if (g.phase !== "play") return false;
+    if (g.phase !== "play" || g.bid.pending) return false;
     if (hand.length !== g.handSize) return false;   // it has to be the whole hand
     if (!oneSuit(hand)) return false;
     if (g.lead && g.lead.seat === seat) return false;  // not on top of your own lead
@@ -223,7 +225,15 @@
     if (!canMalutka(g, seat, allowAnySuit)) return false;
     const cards = g.hands[seat].slice();
     if (g.lead) {
-      // their card stays where it is and counts towards their answer
+      /* What is on the table stays there and counts towards the answer of
+         whoever put it down — the one who led, and at a table of four anybody
+         who had already played into it. Only the leader's was kept, and the
+         others' cards simply left the game. */
+      const down = [];
+      (g.down || []).forEach((cs, s) => { if (cs) down[s] = cs; });
+      g.answers.forEach((a) => { down[a.seat] = a.cards.slice(); });
+      down[g.lead.seat] = g.lead.cards.slice();
+      g.down = down;
       g.answerSoFar = g.lead.cards.slice();
       g.answerBy = g.lead.seat;
     }
@@ -253,8 +263,12 @@
      answer. Against a malutka of three they have one down already and add two.
      That card is left face up: the malutka was played knowing it, so hiding it
      would only be hiding it from the person who put it there. */
-  function committed(g, seat) {
-    return (g.answerBy === seat && g.answerSoFar) ? g.answerSoFar : [];
+  function committed(g, seat) { return (g.down && g.down[seat]) || []; }
+  // everybody's at once, for a screen that has to go on showing them
+  function allCommitted(g) {
+    const out = [];
+    (g.down || []).forEach((cards, seat) => { if (cards) out.push({ seat, cards }); });
+    return out;
   }
   function answerSize(g, seat) {
     if (!g.lead) return 0;
@@ -262,7 +276,7 @@
     return Math.max(0, Math.min(still, g.hands[seat].length));
   }
   function canAnswer(g, seat, cards) {
-    if (g.phase !== "play" || !g.lead || g.turn !== seat) return false;
+    if (g.phase !== "play" || !g.lead || g.turn !== seat || g.bid.pending) return false;
     if (cards.length !== answerSize(g, seat)) return false;
     return holdsAll(g.hands[seat], cards);
   }
@@ -283,7 +297,8 @@
     removeAll(g.hands[seat], cards);
     // whatever they had already put down is part of what they are answering with
     const full = committed(g, seat).concat(cards);
-    g.answerSoFar = null; g.answerBy = null;
+    if (g.down) g.down[seat] = null;
+    if (g.answerBy === seat) { g.answerSoFar = null; g.answerBy = null; }
     g.answers.push({ seat, cards: full.map((c) => c.slice()) });
 
     let holder = g.lead.seat, held = g.lead.cards;
@@ -291,7 +306,9 @@
       if (beatsAll(a.cards, held, g.trump)) { holder = a.seat; held = a.cards; }
 
     if (g.answers.length < g.players - 1) {      // the rest still have to answer
-      g.turn = nextSeat(g, seat);
+      let next = nextSeat(g, seat);
+      while (next === g.lead.seat) next = nextSeat(g, next);
+      g.turn = next;
       g.log = holder === g.lead.seat ? "ვერ გაიჭრა" : "გაიჭრა";
       return -1;
     }
@@ -301,7 +318,8 @@
     const ledBy = g.lead.seat;
     g.taken[holder].push(...pot);
     g.log = holder === ledBy ? "ვერ გაიჭრა" : "გაიჭრა";
-    g.lead = null; g.answers = [];
+    g.lead = null; g.answers = []; g.down = [];
+    g.answerSoFar = null; g.answerBy = null;
     g.turn = holder;
     // ბურა wins the round when it actually takes the trick — if the other
     // player manages to beat it, it has won nothing
@@ -354,7 +372,16 @@
   function pendingOpponents(g, p) { return teamSeats(g, 1 - p.by); }
   function canAnswerCall(g, seat) {
     const p = g.bid.pending;
-    return !!p && teamOf(g, seat) !== p.by && p.agreed.indexOf(seat) < 0;
+    return !!p && g.phase === "play" && teamOf(g, seat) !== p.by && p.agreed.indexOf(seat) < 0;
+  }
+  /* Whoever the table is waiting for: the player whose turn it is — unless a
+     call is standing, and then the first of the other side still to answer it.
+     Nothing is played over an open question. */
+  function owes(g) {
+    const p = g.bid.pending;
+    if (!p) return g.turn;
+    const left = pendingOpponents(g, p).filter((s) => p.agreed.indexOf(s) < 0);
+    return left.length ? left[0] : g.turn;
   }
   function acceptCall(g, seat) {
     const p = g.bid.pending;
@@ -441,7 +468,7 @@
     Object.assign(g, {
       deck: fresh.deck, trumpCard: fresh.trumpCard, trump: fresh.trump,
       hands: fresh.hands, taken: fresh.taken,
-      turn: starter, lead: null, answers: [], answerSoFar: null, answerBy: null, phase: "play",
+      turn: starter, lead: null, answers: [], down: [], answerSoFar: null, answerBy: null, phase: "play",
       bid: { level: 0, team: null, pending: null },
       round: g.round + 1, roundWinner: null, roundWorth: 0, log: "",
     });
@@ -481,7 +508,8 @@
       return cheapest();
     }
     // take it if that can be done, spending as little as possible
-    const winners = combinations(hand, n).filter((c) => beatsAll(c, held, g.trump));
+    const down = committed(g, seat);     // counts, if a malutka landed on it
+    const winners = combinations(hand, n).filter((c) => beatsAll(down.concat(c), held, g.trump));
     if (winners.length) {
       winners.sort((x, y) => handPoints(x) - handPoints(y));
       return winners[0];
@@ -504,7 +532,7 @@
     makeDeck, shuffle, beats, beatsAll, strength,
     newGame, teamOf, nextSeat, teamSeats, legalLeads, canLead, lead, canUnturned, canMalutka, malutka,
     isBura, buraTakesRound,
-    canAnswer, answer, refill, answerSize, committed,
+    canAnswer, answer, refill, answerSize, committed, allCommitted, owes,
     canCall, call, canAnswerCall, acceptCall, concede, callValue,
     canSayVar, sayVar,
     roundStanding, finishRound, endRound, nextRound,

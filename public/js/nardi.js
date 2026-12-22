@@ -400,6 +400,51 @@
     return g.phase === "move" && g.left.length > 0 && !legalMoves(g).length;
   }
 
+  /* Every board this turn could end on. Two orders that finish the same are one
+     ending, which is what makes "is there really a choice here?" answerable.
+     Gives up (null) when there are too many to count: a turn that wide is a
+     decision, and a phone should not be kept thinking about it. */
+  function endings(g, side, memo, budget) {
+    const at = g.pts.join(",") + "|" + g.bar + "|" + g.off;
+    const key = at + "|" + g.left.join(",");
+    if (memo.has(key)) return memo.get(key);
+    if (--budget.n < 0) return null;
+    const out = new Set();
+    const moves = g.off[side] === CHECKERS ? [] : legalMoves(g);
+    if (!moves.length) out.add(at);
+    for (const mv of moves) {
+      const undo = step(g, side, mv.from, mv.die);
+      const sub = endings(g, side, memo, budget);
+      undo();
+      if (!sub) return null;
+      sub.forEach((e) => out.add(e));
+    }
+    memo.set(key, out);
+    return out;
+  }
+
+  /* The move that takes nothing away from the player: whatever they were going
+     to do with this throw, they can still do after it. A 6-1 where only one
+     checker can take the six is that — the six goes, the ace stays theirs — and
+     so are two dice that can only end one way. A six that an ace could still
+     open up for somebody else is NOT, and it waits to be asked. */
+  function freeMoves(g) {
+    const moves = legalMoves(g).sort((a, b) => b.die - a.die);
+    if (moves.length < 2) return moves;
+    const side = g.side, memo = new Map(), budget = { n: 400 };
+    const all = endings(g, side, memo, budget);
+    if (!all) return [];
+    return moves.filter((mv) => {
+      const undo = step(g, side, mv.from, mv.die);
+      const left = endings(g, side, memo, budget);
+      undo();
+      return !!left && left.size === all.size;
+    });
+  }
+  const forcedMove = (g) => freeMoves(g)[0] || null;
+  // was this one of them — whoever's finger it was that played it
+  const isForced = (g, from, die) => freeMoves(g).some((m) => m.from === from && m.die === die);
+
   function endTurn(g) {
     g.side = other(g.side);
     g.left = [];
@@ -522,7 +567,7 @@
   return {
     POINTS, CHECKERS, HOME_FROM, BAR, HEAD,
     newGame, setUp, roll, openRoll, openingDone, owesOpening, move, turnOver, stuck,
-    legalMoves, targetsFrom, canStep,
+    legalMoves, targetsFrom, canStep, forcedMove, isForced,
     endTurn, nextRound, finishRound, roundWorth,
     pointAt, indexOf, atIndex, countAt, homeReady, canBearOff,
     wallsThemIn, pipCount, view,

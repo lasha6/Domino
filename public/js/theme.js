@@ -27,7 +27,26 @@
       if (!item || !item.vars) continue;
       for (const [name, value] of Object.entries(item.vars))
         document.documentElement.style.setProperty(name, value);
+      dress(kind, item.id.split("-")[1]);
     }
+  }
+
+  /* The colours are only half of a set: the pieces are photographs of models
+     (tools/blender/), one per skin, so the skin is also which pictures to use.
+     The addresses are absolute because a url() held in a custom property is
+     resolved against whichever stylesheet happens to read it. */
+  function dress(kind, skin) {
+    const root = document.documentElement.style;
+    const art = (n) => 'url("' + new URL("art/" + n + ".webp", document.baseURI).href + '")';
+    if (kind === "tiles") {
+      for (const o of ["h", "v", "sh", "sv"]) root.setProperty("--tile-" + o, art("tile-" + skin + "-" + o));
+      root.setProperty("--pipImg", art("pip-" + skin));
+      root.setProperty("--diceImg", art("dice-" + skin));
+      root.setProperty("--heroDomino", art("hero-domino-" + skin));
+      root.setProperty("--heroNardi", art("hero-nardi-" + skin));
+      // black in shadow is gone altogether: that set is dimmed by less
+      root.setProperty("--dimB", skin === "obsidian" ? ".84" : ".70");
+    } else root.setProperty("--rim", art("rim-" + skin));
   }
 
   function remember(look) {

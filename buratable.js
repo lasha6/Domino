@@ -22,9 +22,10 @@
    led that a turned-back hand is now being answered with — pass it as
    `committed` ({ seat, cards }) and it stays where it is. */
 export function startTrick(led, leadSeat, committed) {
-  const keep = committed && committed.cards && committed.cards.length
-    ? [{ seat: committed.seat, cards: committed.cards.slice(), open: committed.cards.length }]
-    : [];
+  // one entry, or at a table of four one for everybody who had already played
+  const keep = [].concat(committed || [])
+    .filter((k) => k.cards && k.cards.length)
+    .map((k) => ({ seat: k.seat, cards: k.cards.slice(), open: k.cards.length }));
   return withOld({ led: led.slice(), leadSeat, answers: keep, took: null, hidden: false });
 }
 

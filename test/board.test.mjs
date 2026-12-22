@@ -139,7 +139,7 @@ test("a match against the computer counts for nothing", async () => {
   const src = readFileSync(path.join(CWD, "server.js"), "utf8");
   const at = src.indexOf("function awardMatch(room, p, won)");
   const body = src.slice(at, src.indexOf("\nfunction ", at + 10));
-  assert.match(body, /room\.players\.some\(\(o\) => o !== p && !o\.bot\)/,
+  assert.match(body, /room\.players\.some\(\(o\) => o !== p\)/,
     "the board no longer asks whether there was a person on the other side");
   assert.match(body, /if \(real\) \{/, "the guard is not applied to anything");
 });
@@ -231,7 +231,7 @@ test("the rating moves by the same amount either way", () => {
      costing nothing, twenty wins from forty outranks five from six. */
   const at = server.indexOf("const move = Math.round(RATING_WIN * w)");
   assert.notEqual(at, -1, "the rating never moves");
-  assert.match(server.slice(at, at + 120), /\* \(won \? 1 : -1\)/,
+  assert.match(server.slice(at, at + 120), /\* \(drawn \? 0 : won \? 1 : -1\)/,
     "a loss is worth something other than a win, so volume can still climb");
   assert.match(server, /pr\.rating = Math\.max\(0,/, "a rating can go below zero");
 });

@@ -19,9 +19,11 @@
   <link rel="stylesheet" href="css/base.css" />
   <link rel="stylesheet" href="css/table.css" />
   <link rel="stylesheet" href="css/cards.css" />
+  <link rel="stylesheet" href="css/ui.css" />
   <script src="js/progress.js"></script>
   <script src="js/theme.js"></script>
   <script src="js/i18n.js"></script>
+  <script src="js/ui.js"></script>
   <script src="js/viewport.js"></script>
   <script src="js/fullscreen.js"></script>
 </head>
@@ -92,6 +94,7 @@
       <h2>თამაში შეჩერებულია</h2>
       <div class="spin"></div>
       <p id="pauseText">ველოდებით მოთამაშეს…</p>
+      <p><b id="pauseLeft"></b></p>
     </div>
   </div>
 
@@ -135,6 +138,8 @@
   <script src="js/bura.js"></script>
   <script src="js/coins.js"></script>
   <script src="js/versus.js"></script>
+  <script src="js/motion.js"></script>
+  <script src="js/cards.js"></script>
   <script src="js/sound.js"></script>
   <script src="js/haptic.js"></script>
   <script src="js/turnring.js"></script>
@@ -260,38 +265,13 @@
       if (youWon) Fx.confetti(80);
       const t = myTeam || 0;
       showResult(youWon ? "🏆 შენ მოიგე!" : "წააგე",
-        "ანგარიში " + scores[t] + " : " + scores[1 - t]
+        (scores ? "ანგარიში " + scores[t] + " : " + scores[1 - t] : "")
         + (settled ? " · " + (settled.delta > 0 ? "🪙 +" : "🪙 ") + settled.delta : ""), youWon);
     });
 
     /* ---------------- drawing ---------------- */
-    const RED = [1, 2];
-    function cardEl(card, opts){
-      const d = document.createElement("div");
-      const o = opts || {};
-      d.className = "card " + (RED.includes(card[0]) ? "red" : "black")
-                  + (o.small ? " small" : "") + (o.sel ? " sel" : "");
-      const suit = Bura.SUITS[card[0]];
-      d.innerHTML = '<span class="rank">' + Bura.RANKS[card[1]] + '</span>'
-                  + '<span class="pip">' + suit + '</span>'
-                  + '<span class="big">' + suit + '</span>';
-      return d;
-    }
-    /* The trump card sits face up on the table so everyone can see it, which
-       also tells them nobody is holding it. The moment the deck runs out that
-       stops being true — it is the last card drawn — so the table stops showing
-       the card and shows only what is still true: the suit. */
-    function suitEl(suit, small){
-      const d = document.createElement("div");
-      d.className = "card suitOnly " + (RED.includes(suit) ? "red" : "black") + (small ? " small" : "");
-      d.innerHTML = '<span class="pip">' + Bura.SUITS[suit] + '</span>';
-      return d;
-    }
-    function backEl(small){
-      const d = document.createElement("div");
-      d.className = "card back" + (small ? " small" : "");
-      return d;
-    }
+    const { cardEl, suitEl, backEl } = Cards.deck(Bura);     // js/cards.js, for every table
+    if (window.Sound) Sound.use("card");
 
 
   /* The versus card, once per match and only when there is somebody to be
@@ -334,7 +314,7 @@
         at: () => document.getElementById("myhand"),
         when: (st) => !!st.myTurn && !st.lead },
       { key: "points",
-        text: "ქულა კარტებშია: ტუზი 11, ათიანი 10, ხელისება 4, ქალი 3, ჯოტი 2.",
+        text: "ქულა კარტებშია: ტუზი 11, ათიანი 10, მეფე 4, დამა 3, ვალეტი 2.",
         at: () => document.getElementById("trumpBox"),
         when: (st) => !!st.hand },
       { key: "answer",
@@ -365,11 +345,11 @@
       maybeVersus(st, "bura", !!st.hand);
       wireEmotes(st);
       document.getElementById("pauseOverlay").classList.toggle("show", !!st.paused);
+      if (st.paused) pausedAt = Date.now();
       if (st.paused && st.waitingFor && st.waitingFor.length)
         document.getElementById("pauseText").textContent = "ველოდებით — " + st.waitingFor.join(", ");
       noteTrick(st);
       paintRound(st);
-      if (first) { Sound.play("deal"); }
       render();
     });
 
@@ -405,12 +385,12 @@
       const seats = st.size || SIZE;
       const here = (st.lobby && st.lobby.length) || 1;
       const left = Math.max(0, seats - here);
-      const need = seats === 4 ? left + " მოთამაშე კიდევ" : "მოწინააღმდეგეს ვეძებ";
+      const need = seats === 4 ? (left ? left + " მოთამაშე კიდევ" : "") : "მოწინააღმდეგეს ვეძებ";
       const mode = seats === 4 ? "2v2 (წყვილებით)" : "1v1";
       if (st.code) {
         document.getElementById("waitTitle").textContent = "მაგიდა შექმნილია — " + mode;
         document.getElementById("waitText").textContent =
-          seats === 4 ? "გაუზიარე კოდი — " + need : "გაუზიარე კოდი მეგობარს";
+          seats === 4 ? (left ? "გაუზიარე კოდი — " + need : "") : "გაუზიარე კოდი მეგობარს";
         const c = document.getElementById("waitCode");
         c.style.display = "block"; c.textContent = st.code;
       } else {
@@ -445,7 +425,7 @@
           TurnRing.set(box, onClock, S.moveLeft, S.moveTime, S.overtimeLeft != null);
         if (!q) continue;
         const who = document.createElement("div");
-        who.className = "who";
+        who.className = "who"; who.setAttribute("data-raw", "1");
         who.textContent = q.name + (q.bot ? " 🤖" : "");
       /* The bank, and only once it has started going down. A number sitting
          at its full value all match is furniture; one that appears the first
@@ -523,15 +503,17 @@
         el.onclick = () => pick(i);
         mh.appendChild(el);
       });
+      /* and what changed since the last drawing is carried there, not swapped */
+      Cards.carry("bura", {
+        hand: mh, trick: document.getElementById("trick"), trump: document.getElementById("trumpBox"),
+        pack: document.getElementById("trumpBox"),
+        whose: (el) => seatSpot(el.closest(".trickRow").dataset.seat),
+        winner: () => seatSpot(tookSeat),
+      });
+      heard();
 
       document.getElementById("msg").textContent = S.log || "";
-      const pill = document.getElementById("turnPill");
-      if (S.phase === "over")      pill.textContent = "დასრულდა";
-      else if (S.myTurn)           pill.textContent = clockWords("შენი სვლა");
-      else if (S.size === 4)       pill.textContent = clockWords(nameAt(S.turn) + " ფიქრობს");
-      else                         pill.textContent = clockWords("მოწინააღმდეგე ფიქრობს");
-      pill.classList.toggle("mine", !!S.myTurn);
-      pill.classList.toggle("overtime", S.overtimeLeft != null);
+      paintPill();
 
       paintBar();
 
@@ -550,6 +532,22 @@
        down and the answer laid across it. With four it goes round the table, so
        each answer is added as it arrives — otherwise a player would stare at a
        bare lead while two others had already played into it. */
+    /* Whose clock it is, repainted every second between two states. */
+    function paintPill(){
+      const pill = document.getElementById("turnPill");
+      if (!S || !S.hand) return;
+      if (S.phase === "over") TurnRing.pill(pill, "დასრულდა", null);
+      else TurnRing.pill(pill, ...clockWords(S.myTurn ? "შენი სვლა" : S.size === 4 ? nameAt(S.turn) + " ფიქრობს"
+        : "მოწინააღმდეგე ფიქრობს"));
+      pill.classList.toggle("mine", !!S.myTurn);
+      pill.classList.toggle("overtime", S.overtimeLeft != null);
+      const wait = document.getElementById("pauseLeft");
+      if (wait) wait.textContent = S.paused && S.resumeIn
+        ? Math.max(0, S.resumeIn - Math.floor((Date.now() - pausedAt) / 1000)) + " წმ" : "";
+    }
+    let pausedAt = 0;
+    setInterval(paintPill, 1000);
+
     /* Whose clock is running, and what it says.
 
        The seat boxes carry a bank each, but in 1v1 there are no seat boxes —
@@ -560,10 +558,28 @@
        is the match rather than the move. */
     const mmssBank = (s) => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
     function clockWords(who) {
-      if (S.overtimeLeft == null) return S.moveLeft != null ? who + " · " + S.moveLeft : who;
+      const gone = TurnRing.since(S);
+      if (S.overtimeLeft == null) return [who, S.moveLeft != null ? Math.max(0, S.moveLeft - gone) : null];
       const r = (S.roster || []).find((p) => p.seat === S.turn);
       const bank = r && r.bank != null ? r.bank : S.overtimeLeft;
-      return who + " · მარაგი " + mmssBank(bank);
+      return ["მარაგი იხარჯება", mmssBank(Math.max(0, bank - gone))];
+    }
+
+    let tookSeat = null;       // who the trick on the table goes to
+    const seatSpot = (seat) => {
+      if (S && +seat === S.seat) return document.getElementById("myhand");
+      const box = emoteAnchor(+seat);
+      return (box && box.querySelector(".fan")) || box;
+    };
+    /* A card put down is heard, whoever put it down. The state only says how
+       the table looks now, so it is the count of cards on it that is listened
+       to. */
+    let onTable = 0, roundHeard = null;
+    function heard(){
+      const n = document.querySelectorAll("#trick .card").length;
+      if (n > onTable) Sound.play("card");
+      onTable = n;
+      if (S.round !== roundHeard) { roundHeard = S.round; Sound.play("shuffle"); }
     }
 
     function paintTrick(){
@@ -573,8 +589,9 @@
       const four = S.size === 4;
       box.classList.toggle("four", four);
       const mine = (seat) => seat === S.seat;
-      const row = (cards, cls, hidden, openFrom) => {
+      const row = (seat, cards, cls, hidden, openFrom) => {
         const d = document.createElement("div");
+        d.dataset.seat = seat;
         d.className = "trickRow " + cls;
         cards.forEach((c, i) => d.appendChild((hidden && i >= (openFrom || 0)) ? backEl(true) : cardEl(c, { small: true })));
         return d;
@@ -595,9 +612,9 @@
 
       if (S.lead) {
         lbl.textContent = mine(S.lead.seat) ? "შენ ჩამოხვედი" : nameAt(S.lead.seat) + " ჩამოვიდა";
-        box.appendChild(row(S.lead.cards, "led"));
+        box.appendChild(row(S.lead.seat, S.lead.cards, "led"));
         // whoever has already played into it, in the order they did
-        answersSoFar.forEach((a) => box.appendChild(row(a.cards, "answer")));
+        answersSoFar.forEach((a) => box.appendChild(row(a.seat, a.cards, "answer")));
         /* The last one thrown in, marked — at a table of four the pile grows
            while you are looking at your own hand, and coming back to it there
            is otherwise no telling which of them landed a moment ago. Never
@@ -610,10 +627,11 @@
       }
       if (S.lastTrick && !trickCleared) {
         const l = S.lastTrick;
+        tookSeat = l.took;
         lbl.textContent = mine(l.took) ? "ხელი შენ აიღე" : "ხელი აიღო — " + nameAt(l.took);
-        box.appendChild(row(l.led, "led" + (l.took === l.leadSeat ? " took" : "")));
+        box.appendChild(row(l.leadSeat, l.led, "led" + (l.took === l.leadSeat ? " took" : "")));
         (l.answers || []).forEach((a) =>
-          box.appendChild(row(a.cards, "answer" + (l.took === a.seat ? " took" : ""), l.hidden, a.open)));
+          box.appendChild(row(a.seat, a.cards, "answer" + (l.took === a.seat ? " took" : ""), l.hidden, a.open)));
         fan();
         return;
       }
@@ -650,13 +668,19 @@
       };
 
       if (S.bid && S.bid.pending) {
-        if (S.bid.pending.by !== S.seat) {
+        // the call belongs to a side, and each of the other side answers it once
+        if (S.bid.pending.by !== S.myTeam && (S.bid.pending.agreed || []).indexOf(S.seat) < 0) {
           add("ვიღებ", () => socket.emit("bAccept"));
           add("ვთმობ", () => socket.emit("bConcede"), true);
         }
         return;
       }
-      if (!S.myTurn) return;
+      if (!S.myTurn) {
+        // a whole hand of one suit goes down at any moment, that is the rule of it
+        if (S.canBura) add("ბურა!", () => socket.emit("bBura"), false);
+        else if (S.canMalutka) add("მალუტკა", () => { socket.emit("bLead", { cards: S.hand.slice(), unturned: true }); sel = []; }, true);
+        return;
+      }
 
       if (!S.lead) {
         add("ჩამოდი" + (sel.length ? " (" + sel.length + ")" : ""),

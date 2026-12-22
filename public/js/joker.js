@@ -257,7 +257,7 @@
   // the chooser has seen three cards and names a suit, or ბეზი
   function chooseTrump(g, seat, trump) {
     if (g.phase !== "choose" || seat !== g.turn) return false;
-    const ok = trump === NOTRUMP || (trump >= 0 && trump < 4);
+    const ok = trump === NOTRUMP || (Number.isInteger(trump) && trump >= 0 && trump < 4);
     if (!ok) return false;
     g.trump = trump;
     // now the rest of the deal, the chooser included
@@ -366,7 +366,7 @@
     if (isJoker(card)) {
       if (leading) {
         askSuit = o.suit;
-        if (!(askSuit >= 0 && askSuit < 4)) return false;      // a suit must be named
+        if (!Number.isInteger(askSuit) || askSuit < 0 || askSuit > 3) return false;      // a suit must be named
         high = o.high !== false;
       } else {
         high = !!o.high;

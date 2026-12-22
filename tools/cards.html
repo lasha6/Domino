@@ -1,0 +1,95 @@
+<!DOCTYPE html><meta charset="utf-8">
+<!-- The deck. Drawn here, rasterised once by tools/pack.py into public/art/cards.webp.
+     11 columns x 4 rows (♠ ♥ ♦ ♣): 6 7 8 9 10 J Q K A · the bare suit · {joker, joker, back, blank}.
+     The court wears what a Georgian court wore: a ჩოხა with its row of cartridges for the men,
+     the ჩიხტი-კოპი and veil for the queen. Our own drawing, nobody else's deck. -->
+<style>*{margin:0}body{background:transparent}</style><div id="o"></div>
+<script>
+const W=240,H=360,RED="#b3161f",BLK="#17161c",INK="#1d1820",GOLD="#d9a441",SKIN="#f3d3b0";
+const P={ // suits, each in a 100x100 box
+ s:"M50 4C58 24 92 42 92 66C92 82 80 90 68 88C61 87 56 83 54 78C55 88 59 94 66 97H34C41 94 45 88 46 78C44 83 39 87 32 88C20 90 8 82 8 66C8 42 42 24 50 4Z",
+ h:"M50 95C42 78 6 58 6 32C6 16 17 7 29 7C39 7 47 13 50 24C53 13 61 7 71 7C83 7 94 16 94 32C94 58 58 78 50 95Z",
+ d:"M50 3C58 20 72 38 86 50C72 62 58 80 50 97C42 80 28 62 14 50C28 38 42 20 50 3Z",
+ c:"M50 5C63 5 72 15 72 27C72 34 69 40 64 44C81 38 95 49 95 65C95 80 84 89 72 89C63 89 57 84 54 77C55 87 59 94 66 97H34C41 94 45 87 46 77C43 84 37 89 28 89C16 89 5 80 5 65C5 49 19 38 36 44C31 40 28 34 28 27C28 15 37 5 50 5Z"};
+const S=["s","h","d","c"],col=k=>k=="h"||k=="d"?RED:BLK;
+const pip=(k,x,y,s,rot=0,f)=>`<path d="${P[k]}" fill="${f||col(k)}" transform="translate(${x} ${y}) rotate(${rot}) scale(${s/100}) translate(-50 -50)"/>`;
+const paper=(id)=>`<rect x="1" y="1" width="238" height="358" rx="17" fill="#fbf8ef"/><rect x="1" y="1" width="238" height="358" rx="17" filter="url(#linen)" opacity=".5"/>
+ <rect x="1" y="1" width="238" height="358" rx="17" fill="url(#lit)"/><rect x="1.4" y="1.4" width="237.2" height="357.2" rx="16.6" fill="none" stroke="#a99f86" stroke-width="1.6"/><rect x="3.4" y="3.4" width="233.2" height="353.2" rx="15" fill="none" stroke="#fff" stroke-width="1.6" opacity=".85"/>`;
+const defs=`<defs><filter id="linen" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".9 .16" numOctaves="2" seed="4" result="a"/><feColorMatrix in="a" values="0 0 0 0 .42  0 0 0 0 .36  0 0 0 0 .24  .55 0 0 0 -.2"/><feComposite in2="SourceGraphic" operator="in"/></filter>
+<linearGradient id="lit" x1="0" y1="0" x2=".8" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".7"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#8a7a50" stop-opacity=".16"/></linearGradient></defs>`;
+const flip=g=>g+`<g transform="rotate(180 120 180)">${g}</g>`;
+/* one corner: the rank big enough to read on a 40px card */
+function corner(r,k,c){const t=r=="10";
+ return `<text x="${t?37:35}" y="63" text-anchor="middle" font-family="Cambria,'Times New Roman',serif" font-weight="700" font-size="76" ${t?'textLength="58" lengthAdjust="spacingAndGlyphs"':''} fill="${c||col(k)}">${r}</text>${pip(k,35,95,43)}`;}
+const L=92,R=158,M=125,spots={ // pips clear of the big corners
+ 6:[[L,82],[R,82],[L,180],[R,180],[L,278],[R,278]],7:[[L,82],[R,82],[L,180],[R,180],[L,278],[R,278],[M,131]],
+ 8:[[L,82],[R,82],[L,180],[R,180],[L,278],[R,278],[M,131],[M,229]],
+ 9:[[L,72],[R,72],[L,144],[R,144],[L,216],[R,216],[L,288],[R,288],[M,180]],
+ 10:[[L,72],[R,72],[L,144],[R,144],[L,216],[R,216],[L,288],[R,288],[M,108],[M,252]]};
+const num=(n,k)=>flip(corner(n,k))+spots[n].map(([x,y])=>pip(k,x,y,46,y>180?180:0)).join("");
+const ROBE={s:["#1f3563","#8f1d28"],h:["#9c1b26","#1f3563"],d:["#a8641a","#7c1822"],c:["#1e5a3c","#a8641a"]};
+const st=`stroke="${INK}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"`;
+function court(r,k){
+ const [A,B]=ROBE[k]; let g="";
+ const eye=(x)=>`<path d="M${x-6} 91q6-6 12 0q-6 4-12 0Z" fill="#fff" ${st} stroke-width="1.4"/><circle cx="${x}" cy="90.6" r="2.3" fill="${INK}"/>`;
+ // --- behind the head
+ if(r=="Q")g+=`<path d="M92 70C76 100 74 150 62 186H178C166 150 164 100 148 70Z" fill="#f4ead2" ${st}/><path d="M84 110C80 140 76 160 70 186M156 110c4 30 8 50 14 76" fill="none" stroke="#cdbb92" stroke-width="1.6"/>`;
+ // --- shoulders and chokha
+ g+=`<path d="M46 186C48 150 66 136 98 128L142 128C174 136 192 150 194 186Z" fill="${A}" ${st}/>`;
+ g+=`<path d="M46 186C48 150 66 136 84 132C74 148 72 168 72 186ZM194 186C192 150 174 136 156 132C166 148 168 168 168 186Z" fill="#000" opacity=".16"/>`;
+ g+=`<path d="M100 126L120 186L140 126C130 134 110 134 100 126Z" fill="${B}" ${st}/>`;
+ g+=[0,1,2].map(i=>`<circle cx="120" cy="${146+i*12}" r="2.3" fill="${GOLD}"/>`).join("");
+ g+=`<path d="M98 127L119 186M142 127L121 186" fill="none" stroke="${GOLD}" stroke-width="3"/>`;
+ if(r!="Q")for(const s of[-1,1])for(let i=0;i<5;i++){const x=120+s*(27+i*7.4),y=150+i*1.6; // the cartridges
+   g+=`<rect x="${x-2.7}" y="${y}" width="5.4" height="17" rx="2.6" fill="#f0e3c0" ${st} stroke-width="1.2"/><rect x="${x-2.7}" y="${y}" width="5.4" height="5" rx="2" fill="${GOLD}"/>`;}
+ else{for(const s of[-1,1])g+=`<path d="M${120+s*24} 148c${s*14} 2 ${s*24} 14 ${s*30} 34" fill="none" stroke="${GOLD}" stroke-width="3" stroke-dasharray="1 6" stroke-linecap="round"/>`;
+   g+=`<path d="M102 128C106 142 134 142 138 128" fill="none" stroke="#fff" stroke-width="4.4" stroke-dasharray=".1 6.2" stroke-linecap="round"/>`;}
+ // --- neck, head
+ g+=`<path d="M109 108V128C112 134 128 134 131 128V108Z" fill="#e6bd95" ${st}/>`;
+ if(r!="Q")g+=`<path d="M103 120C110 128 130 128 137 120V131C130 138 110 138 103 131Z" fill="${B}" ${st}/>`;
+ if(r=="J")g+=`<path d="M95 78C90 96 92 110 98 116C98 100 98 90 100 80ZM145 78C150 96 148 110 142 116C142 100 142 90 140 80Z" fill="#4a2c18" ${st}/>`;
+ if(r=="K")g+=`<path d="M94 80C88 104 98 134 120 142C142 134 152 104 146 80Z" fill="#6b5846" ${st}/>`;
+ if(r=="Q")g+=`<path d="M96 78C88 100 88 124 82 146C94 140 100 124 102 100ZM144 78C152 100 152 124 158 146C146 140 140 124 138 100Z" fill="#33201a" ${st}/>`;
+ g+=`<path d="M97 72C95 100 104 118 120 120C136 118 145 100 143 72Z" fill="${SKIN}" ${st}/>`;
+ g+=`<path d="M136 74C139 98 131 113 120 119.5C136 117 144 100 142.6 73Z" fill="#c98f62" opacity=".4"/>`;
+ g+=eye(109)+eye(131)+`<path d="M101 84.5q8-5.4 15-1M139 84.5q-8-5.4-15-1" fill="none" ${st}/><path d="M120.5 88C119 95 117 99 117.6 101q3 2 5.6 0" fill="none" ${st} stroke-width="1.6"/>`;
+ if(r=="K")g+=`<path d="M98 100C101 124 111 136 120 139C129 136 139 124 142 100C138 109 129 107 120 104C111 107 102 109 98 100Z" fill="#6b5846" ${st}/><path d="M112 112q8 5 16 0q-8 6.5-16 0Z" fill="#a5423c" ${st} stroke-width="1.2"/><path d="M108 120q3 8 8 12M132 120q-3 8-8 12M120 122v12" fill="none" stroke="#9c8a74" stroke-width="1.5"/>`;
+ else if(r=="J")g+=`<path d="M106 107C112 101 117 102 120 105C123 102 128 101 134 107C128 109 123 108 120 107C117 108 112 109 106 107Z" fill="#4a2c18" ${st} stroke-width="1.2"/><path d="M115 112.4q5 2.4 10 0" fill="none" ${st} stroke-width="1.6"/>`;
+ else g+=`<path d="M112.5 108Q117 104.6 120 106.4Q123 104.6 127.5 108Q120 114.4 112.5 108Z" fill="#b2323a" ${st} stroke-width="1.2"/><circle cx="103" cy="102" r="4.4" fill="#e0725e" opacity=".32"/><circle cx="137" cy="102" r="4.4" fill="#e0725e" opacity=".32"/>`;
+ // --- what is worn on it
+ if(r=="K")g+=`<path d="M93 76L86 40L104 56L120 32L136 56L154 40L147 76C130 69 110 69 93 76Z" fill="${GOLD}" ${st}/><path d="M93 76C110 69 130 69 147 76L145.6 66C130 60 110 60 94.4 66Z" fill="${B}" ${st}/>`
+   +[[86,39],[120,31],[154,39]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="4.6" fill="#f6dc93" ${st}/>`).join("")+`<path d="M120 48l5 7-5 7-5-7Z" fill="${A}" ${st} stroke-width="1.4"/>`;
+ if(r=="Q")g+=`<path d="M94 78C92 56 104 46 120 46C136 46 148 56 146 78C130 66 110 66 94 78Z" fill="${A}" ${st}/><path d="M94 78C110 66 130 66 146 78L146.4 69C130 57 110 57 93.6 69Z" fill="${GOLD}" ${st}/>`
+   +[-18,-9,0,9,18].map(x=>`<circle cx="${120+x}" cy="${66+Math.abs(x)*.17}" r="2.4" fill="#fff" ${st} stroke-width="1"/>`).join("")+`<path d="M104 50Q120 34 136 50Q120 42 104 50Z" fill="#f4ead2" ${st}/>`;
+ if(r=="J")g+=`<path d="M91 76C86 52 100 36 122 37C146 38 154 54 149 76C130 66 110 66 91 76Z" fill="#2f2833" ${st}/>`
+   +Array.from({length:22},(_,i)=>{const a=i*2.4,d=4+i*1.05;return `<path d="M${(120+Math.cos(a)*d*1.02).toFixed(1)} ${(54+Math.sin(a)*d*.5).toFixed(1)}q3-4 5 0t-3 3" fill="none" stroke="#67596b" stroke-width="1.7"/>`}).join("");
+ // --- what is carried
+ if(r=="K")g+=`<g transform="rotate(9 182 120)"><path d="M178 158V60L182 48L186 60V158Z" fill="#dfe4ea" ${st}/><path d="M182 58V156" stroke="#9aa5b1" stroke-width="1.6"/><path d="M168 152H196V160H168Z" fill="${GOLD}" ${st}/><rect x="178" y="160" width="8" height="24" fill="#5a2a1c" ${st}/></g>`;
+ if(r=="J")g+=`<path d="M186 186C196 150 194 104 172 66C178 106 176 150 172 186Z" fill="#dfe4ea" ${st}/><path d="M179 184C186 150 185 112 176 80" fill="none" stroke="#9aa5b1" stroke-width="1.6"/>`;
+ if(r=="Q")g+=`<path d="M186 184C188 150 184 128 178 112" fill="none" stroke="#2d6a3e" stroke-width="4" stroke-linecap="round"/><path d="M186 152q14-12 18 2q-10 8-18-2ZM184 140q-16-6-16 6q10 6 16-6Z" fill="#3b8450" ${st} stroke-width="1.4"/>`
+   +[0,60,120,180,240,300].map(a=>`<ellipse cx="178" cy="93" rx="6.4" ry="10" fill="${B}" ${st} stroke-width="1.3" transform="rotate(${a} 178 104)"/>`).join("")+`<circle cx="178" cy="104" r="5.4" fill="${GOLD}" ${st} stroke-width="1.4"/>`;
+ // the band across the waist, where one half becomes the other
+ const half=`<g clip-path="url(#half)">${g}</g>`;
+ const band=`<path d="M46 170H194V190H46Z" fill="${B}" ${st}/><path d="M46 174H194M46 186H194" stroke="${GOLD}" stroke-width="2"/>`+[62,85,108,132,155,178].map(x=>`<path d="M${x} 175.4l4.6 4.6-4.6 4.6-4.6-4.6Z" fill="${GOLD}"/>`).join("");
+ return `<clipPath id="half"><rect x="46" y="14" width="150" height="166"/></clipPath><rect x="46" y="26" width="148" height="308" rx="6" fill="#fffaf0"/>${half}<g transform="rotate(180 120 180)">${half}</g>${band}<rect x="46" y="26" width="148" height="308" rx="6" fill="none" stroke="${INK}" stroke-width="2"/><rect x="49.4" y="29.4" width="141.2" height="301.2" rx="4" fill="none" stroke="${GOLD}" stroke-width="1.8"/>`
+  +`<rect x="8" y="10" width="54" height="106" rx="9" fill="#fbf8ef"/><rect x="178" y="244" width="54" height="106" rx="9" fill="#fbf8ef"/>`+flip(corner(r,k));}
+function ace(k){return flip(corner("A",k))+pip(k,120,180,132)+`<g opacity=".9">${boj(120,k=="d"?180:k=="h"?172:k=="c"?186:188,k=="d"?17:20,GOLD)}</g>`;}
+function boj(x,y,r,f){let o="";for(let i=0;i<7;i++)o+=`<path d="M0 0C${r*.1} ${-r*.5} ${r*.62} ${-r*.62} ${r*.55} ${-r*1.02}C${r*.98} ${-r*.5} ${r*.5} ${-r*.06} 0 0Z" fill="${f}" transform="translate(${x} ${y}) rotate(${i*360/7})"/>`;return o;}
+function joker(c1,c2){ // the jester whose name the game carries
+ const word=`<text x="28" y="34" font-family="'Noto Sans Georgian','Sylfaen',sans-serif" font-weight="700" font-size="27" text-anchor="middle" fill="${c1}">${[..."ჯოკერი"].map((ch,i)=>`<tspan x="28" y="${40+i*25}">${ch}</tspan>`).join("")}</text>`;
+ const b=(x,y)=>`<circle cx="${x}" cy="${y}" r="10" fill="url(#bell)" ${st}/><path d="M${x-6} ${y+2}h12M${x} ${y+2}v6" ${st} stroke-width="1.6"/>`;
+ return `<defs><radialGradient id="bell" cx=".36" cy=".3"><stop offset="0" stop-color="#fff1c4"/><stop offset=".5" stop-color="${GOLD}"/><stop offset="1" stop-color="#8a5c14"/></radialGradient></defs>${flip(word)}
+ <g transform="translate(0 6)"><path d="M78 224C60 238 52 262 56 292L84 270L100 298L120 272L140 298L156 270L184 292C188 262 180 238 162 224Z" fill="${c1}" ${st}/><path d="M120 224V272L140 298L156 270L184 292C188 262 180 238 162 224Z" fill="${c2}" ${st}/>${b(56,298)}${b(100,304)}${b(140,304)}${b(184,298)}
+ <path d="M78 140C76 186 88 226 120 238C152 226 164 186 162 140Z" fill="${SKIN}" ${st}/><path d="M150 144C152 188 142 222 120 237C152 226 163 188 161.4 142Z" fill="#c98f62" opacity=".4"/>
+ <path d="M80 150C56 140 44 110 48 78C66 86 88 108 100 142Z" fill="${c1}" ${st}/><path d="M160 150C184 140 196 110 192 78C174 86 152 108 140 142Z" fill="${c2}" ${st}/><path d="M120 46C104 74 94 108 94 144L120 150Z" fill="${c2}" ${st}/><path d="M120 46C136 74 146 108 146 144L120 150Z" fill="${c1}" ${st}/>
+ <path d="M72 154C88 136 152 136 168 154C152 164 88 164 72 154Z" fill="${GOLD}" ${st}/>${b(47,74)}${b(193,74)}${b(120,42)}
+ <path d="M90 176q12-12 22 0q-11 7-22 0ZM150 176q-12-12-22 0q11 7 22 0Z" fill="#fff" ${st}/><circle cx="102" cy="175" r="4" fill="${INK}"/><circle cx="138" cy="175" r="4" fill="${INK}"/><path d="M86 166q12-9 26-2M154 166q-12-9-26-2" fill="none" ${st} stroke-width="3"/>
+ <path d="M120 176C117 188 113 194 114 197q6 4 12 0" fill="none" ${st}/><path d="M92 200C100 224 140 224 148 200C136 208 104 208 92 200Z" fill="#8f1d28" ${st}/><path d="M97 204C110 210 130 210 143 204L140 210C128 215 112 215 100 210Z" fill="#fff"/><circle cx="92" cy="196" r="7" fill="#e0725e" opacity=".4"/><circle cx="148" cy="196" r="7" fill="#e0725e" opacity=".4"/></g>`;}
+function back(){let d="";const G="#d9a85a";
+ for(let y=0;y<13;y++)for(let x=0;x<9;x++)d+=`<path d="M${24+x*24} ${27+y*25.5}l9 12-9 12-9-12Z" fill="none" stroke="${G}" stroke-width="1.5" opacity=".62"/><circle cx="${24+x*24}" cy="${39+y*25.5}" r="2" fill="${G}" opacity=".8"/>`;
+ return `<clipPath id="bk"><rect x="13" y="13" width="214" height="334" rx="9"/></clipPath><rect x="12" y="12" width="216" height="336" rx="10" fill="#3a2212"/><g clip-path="url(#bk)">${d}</g><rect x="17" y="17" width="206" height="326" rx="7" fill="none" stroke="${G}" stroke-width="2.4"/>
+ <circle cx="120" cy="180" r="62" fill="#3a2212" stroke="${G}" stroke-width="3"/><circle cx="120" cy="180" r="55" fill="none" stroke="${G}" stroke-width="1.4"/>${boj(120,180,48,G)}<circle cx="120" cy="180" r="6" fill="${G}"/>`;}
+let out="";S.forEach((k,row)=>{const f=[6,7,8,9,10].map(n=>num(String(n),k)).concat(["J","Q","K"].map(r=>court(r,k)),ace(k),pip(k,120,180,170),[joker("#b3161f","#1f3563"),joker("#1e2f5c","#a8641a"),back(),""][row]);
+ f.forEach((c,i)=>{out+=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 240 360" style="position:absolute;left:${i*W}px;top:${row*H}px">${defs}${paper()}${c}</svg>`})});
+document.getElementById("o").innerHTML=out;
+</script>

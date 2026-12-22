@@ -138,7 +138,7 @@ test("a hint is never left hanging off the edge of the screen", () => {
      below a board whose bottom edge was already at the bottom of the phone. */
   assert.match(hints, /const roomAbove = r\.top - 10, roomBelow = innerHeight - r\.bottom - 10;/,
     "it never asks whether there is room");
-  assert.match(hints, /y = Math\.max\(6, Math\.min\(y, innerHeight - h - 6\)\);/,
+  assert.match(hints, /y = Math\.max\(50, Math\.min\(y, innerHeight - h - 6\)\);/,
     "nothing keeps it inside the screen");
   assert.match(hints, /x = Math\.max\(8, Math\.min\(x, innerWidth - w - 8\)\);/,
     "nothing keeps it inside the screen sideways");

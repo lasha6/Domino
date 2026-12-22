@@ -208,7 +208,15 @@ async function verifyGoogle(idToken) {
  * rooms
  * ------------------------------------------------------------------ */
 const rooms = new Map();   // roomId -> room
-const waiting = new Map(); // target  -> roomId waiting for an opponent
+
+/* Every beat of a game — a computer's move, a clock, the next round — goes
+   through here. An uncaught throw inside a timer ends the process, and with it
+   every table on it; the socket handlers are guarded the same way. */
+function later(fn, ms) {
+  return setTimeout(() => {
+    try { fn(); } catch (err) { console.error("[timer] ignored:", (err && err.stack) || err); }
+  }, ms);
+}
 
 function makeCode() {
   const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no lookalikes
@@ -372,10 +380,26 @@ function viewFor(room, seat) {
   };
 }
 function pushState(room) {
+  let here = 0;
   room.players.forEach((p) => {
     const s = io.sockets.sockets.get(p.id);
-    if (s) s.emit("state", viewFor(room, p.seat));
+    if (s) { here++; s.emit("state", viewFor(room, p.seat)); }
   });
+  // a finished match with nobody looking at it is only taking up space
+  if (!here && room.phase === "over") closeRoom(room);
+}
+/* The chair a token still holds. One question with one answer: a chair given
+   up is not a chair, and a table that has finished holds nobody. It used to be
+   asked in four places, and two of them took the FIRST table the token had ever
+   sat at — so a player who had once walked out could never reconnect again. */
+function chairOf(token) {
+  if (!token || typeof token !== "string") return null;
+  for (const room of rooms.values()) {
+    if (room.phase === "over") continue;
+    const p = room.players.find((x) => x.token === token && !x.gone);
+    if (p) return { room, p };
+  }
+  return null;
 }
 function say(room, text) { room.log = text; }
 
@@ -424,7 +448,7 @@ const CLOCK = {
             live: (r) => !!r.g && (r.phase === "play" || r.phase === "draw"),
             bot: (r) => botMove(r, true) },
   bura:   { time: 30000,
-            seat: (r) => (r.b ? r.b.turn : null),
+            seat: (r) => (r.b ? Bura.owes(r.b) : null),
             live: (r) => !!r.b && r.phase === "play",
             bot: (r) => buraBotMove(r, true) },
   joker:  { time: 30000,                        // there is a lot to read
@@ -454,8 +478,10 @@ function advanceFor(room) {
 }
 
 function closeRoom(room) {
-  clearTimeout(room.dropTimer); clearTimeout(room.botTimer);
-  clearTimeout(room.moveTimer); clearAuto(room);
+  room.players.forEach((p) => clearTimeout(p.dropTimer));
+  [room.botTimer, room.moveTimer, room.offerTimer, room.nStuckTimer, room.nBotTimer]
+    .concat(room.openTimers || []).forEach(clearTimeout);
+  clearAuto(room);
   rooms.delete(room.id);
 }
 
@@ -464,10 +490,7 @@ function closeRoom(room) {
 function refreshPause(room) {
   const missing = room.players.filter((p) => !p.bot && p.online === false);
   room.paused = missing.length > 0;
-  if (!room.paused) {
-    room.resumeBy = null;
-    clearTimeout(room.dropTimer); room.dropTimer = null;
-  }
+  if (!room.paused) room.resumeBy = null;
 }
 
 // A player is gone for good. In 2v2 their partner keeps playing and the
@@ -528,7 +551,7 @@ function botMaybe(room) {
   if (!p || !p.bot) { armClock(room); return; }
   clearClock(room);
   clearTimeout(room.botTimer);
-  room.botTimer = setTimeout(() => botMove(room), 900);   // a beat, so it reads
+  room.botTimer = later(() => botMove(room), 900);   // a beat, so it reads
 }
 
 /* ---------------- the turn clock ----------------
@@ -547,14 +570,15 @@ function onClock(room, seat) {
   const s = seat === undefined || seat === null ? c.seat(room) : seat;
   return s == null ? null : at(room, s);
 }
-function armClock(room, seat) {
+function armClock(room, seat, ms) {
   clearClock(room);
   if (room.paused || !clockOf(room).live(room)) return;
   const p = onClock(room, seat);
   if (!p || p.bot) return;                       // the computer needs no clock
   room.clockSeat = p.seat;
-  room.moveDeadline = Date.now() + moveTimeOf(room);
-  room.moveTimer = setTimeout(() => startOvertime(room), moveTimeOf(room));
+  const time = ms == null ? moveTimeOf(room) : Math.max(0, ms);
+  room.moveDeadline = Date.now() + time;
+  room.moveTimer = later(() => startOvertime(room), time);
 }
 // turn clock spent — start eating the bank, but the player may still move
 function startOvertime(room) {
@@ -567,7 +591,7 @@ function startOvertime(room) {
   room.overtimeUntil = Date.now() + window;
   say(room, `${p.name} — სვლის დრო გავიდა, მარაგი იხარჯება`);
   pushState(room);
-  room.moveTimer = setTimeout(() => onOvertimeEnd(room), window);
+  room.moveTimer = later(() => onOvertimeEnd(room), window);
 }
 /* Charge the bank for the overtime actually used. A player pays for the time
    they took, not for the window they were given — which is the difference
@@ -580,9 +604,9 @@ function spendOvertime(room) {
 }
 /* A player did something on their turn. They pay for the seconds of the bank
    they actually used, not for the window they were handed — which is the
-   difference between a clock and a fine. Called at the top of every handler
-   that IS a turn; sending a phrase across the table is not one, and must not
-   stop the drain. */
+   difference between a clock and a fine. Called by every handler that IS a
+   turn, and only once the engine has TAKEN the move: a refused one stopped the
+   drain too, so a player could sit all evening by sending nonsense. */
 function acted(room) {
   if (room && room.overtimeStart) spendOvertime(room);
 }
@@ -609,12 +633,25 @@ function onOvertimeEnd(room) {
 function outOfTime(room, p) {
   say(room, `${p.name} — დრო ამოიწურა`);
   clearClock(room);
+  p.gone = true;                  // the chair is not held for somebody who lost it
   awardMatch(room, p, false);
   /* Asked before the chair is emptied. abandonSeat clears the socket, and a
      player told nothing about why their match ended is a player who thinks
      the app broke. */
   if (wouldDie(room, p)) return endMatchByTimeout(room, p);
+  const board = room.g || room.b || room.j;
+  const sock = io.sockets.sockets.get(p.id);
   abandonSeat(room, p);
+  if (sock) {
+    sock.data.roomId = null; sock.leave(room.id);
+    sock.emit("matchOver", {
+      youWon: false, scores: board ? board.scores : null, myTeam: p.team,
+      target: room.target, size: room.size,
+      progress: p.profile ? summarise(p.profile) : null,
+      settled: p.lastSettle || null, rating: p.lastRating || null, earned: p.lastEarned || [],
+      reason: "time", who: p.name });
+    p.lastEarned = [];
+  }
   pushState(room);
   advanceFor(room);
 }
@@ -628,7 +665,7 @@ function liveReserve(room, p) {
   return Math.max(0, Math.round(r / 1000));
 }
 function endMatchByTimeout(room, loser) {
-  clearClock(room); clearTimeout(room.botTimer); clearTimeout(room.dropTimer);
+  clearClock(room); clearTimeout(room.botTimer);
   room.phase = "over"; room.paused = false;
   const board = room.g || room.b || room.j || room.n || room.d;
   room.players.forEach((o) => {
@@ -693,9 +730,16 @@ const armBuraClock = armClock;
 // let the clock run out.
 function buraBotMove(room, force) {
   if (!rooms.has(room.id) || room.paused || !room.b || room.phase !== "play") return;
-  const b = room.b, seat = b.turn;
+  const b = room.b, seat = Bura.owes(b);
   const p = at(room, seat);
   if (!p || (!p.bot && !force)) return;
+  /* A call is a question, and it is answered before anything else is played —
+     by the same measure the practice screen's computer goes by. */
+  if (b.bid.pending) {
+    if (b.bid.pending.level <= 2) { Bura.acceptCall(b, seat); say(room, p.name + " მიიღო"); buraAdvance(room); }
+    else { Bura.concede(b, seat); say(room, p.name + " დათმო"); buraRoundOver(room); }
+    return;
+  }
   if (!b.lead) {
     // a whole hand of one suit goes down as one, ბურა included
     if (Bura.canMalutka(b, seat) && Bura.malutka(b, seat)) {
@@ -707,7 +751,7 @@ function buraBotMove(room, force) {
     const cards = Bura.aiLead(b, seat);
     Bura.lead(b, seat, cards);
     startBuraTrick(room, b.lead.cards.slice(), b.lead.seat);
-    say(room, p.name + " ჩამოვიდა " + cards.length + " ქვით");
+    say(room, p.name + " ჩამოვიდა " + cards.length + " კარტით");
   } else {
     const cards = Bura.aiAnswer(b, seat);
     const already = Bura.committed(b, seat);
@@ -718,8 +762,11 @@ function buraBotMove(room, force) {
   buraAdvance(room);
 }
 function buraMaybeBot(room) {
-  const p = at(room, room.b.turn);
-  if (p && p.bot) setTimeout(() => buraBotMove(room), 900);
+  const b = room.b, p = at(room, Bura.owes(b));
+  /* Somebody whose whole answer is already on the table — a malutka landed on
+     cards they had played — has nothing left to decide, so it goes in by itself. */
+  const allDown = !b.bid.pending && b.lead && Bura.answerSize(b, b.turn) === 0;
+  if (p && (p.bot || allDown)) later(() => buraBotMove(room, allDown), 900);
 }
 
 /* What the table last saw. Kept on the room so everyone is shown the same
@@ -727,8 +774,7 @@ function buraMaybeBot(room) {
    With four players the trick goes round, so the answers are a list. */
 function startBuraTrick(room, led, leadSeat) {
   const b = room.b;
-  const committed = (b && b.answerSoFar && b.answerSoFar.length && b.answerBy != null)
-    ? { seat: b.answerBy, cards: b.answerSoFar } : null;
+  const committed = b ? Bura.allCommitted(b) : null;
   room.lastTrick = BuraTable.startTrick(led, leadSeat, committed);
 }
 function recordBuraAnswer(room, seat, cards, alreadyOpen, took) {
@@ -778,7 +824,7 @@ function buraRoundOver(room) {
   }
   room.phase = "roundEnd";
   pushState(room);
-  setTimeout(function () {
+  later(function () {
     if (!rooms.has(room.id) || room.phase !== "roundEnd") return;
     if (room.paused) { room.pendingNextRound = true; return; }
     Bura.nextRound(room.b);
@@ -833,8 +879,8 @@ function buraView(room, seat) {
     lead: b.lead ? { seat: b.lead.seat, cards: b.lead.cards } : null,
     answerSize: b.lead ? Bura.answerSize(b, seat) : 0,
     lastTrick: room.lastTrick || null,
-    scores: b.scores, round: b.round, turn: b.turn,
-    myTurn: b.turn === seat && room.phase === "play",
+    scores: b.scores, round: b.round, turn: Bura.owes(b),
+    myTurn: b.turn === seat && room.phase === "play" && !b.bid.pending,
     worth: Bura.callValue(b.bid.level),
     bid: b.bid,
     canCall: Bura.canCall(b, seat) ? Bura.CALLS[b.bid.level] : null,
@@ -865,6 +911,7 @@ function buraView(room, seat) {
    ================================================================== */
 const BOARD_BOT_PAUSE = 700;        // how long the computer appears to think
 const STUCK_PAUSE = 1200;           // long enough to see WHY the turn ended
+const DICE_LOOK = 2000;             // the throw falls for a second, then is read for one
 
 /* The board games hand the seat in, because by the time the clock is armed
    the engine's own idea of whose turn it is has already moved on. */
@@ -921,14 +968,18 @@ function resignMatch(room, seat) {
 
    The pause is why this is not simply a line inside nardiAdvance: it has to
    push a state, wait, and then advance. */
-function nardiStuck(room) {
+const nardiUndos = (room) => (room.nHist || []).filter((h) => !h.forced).length;
+function nardiStuck(room, spent) {
   const n = room.n;
   if (!n || !Nardi.stuck(n)) return false;
   n.log = "სვლა აღარ არის";
+  // an undo from here goes on with the time that was left, not with a new turn's
+  room.clockLeft = room.moveDeadline ? room.moveDeadline - Date.now() : 0;
+  if (spent) spendOvertime(room);
   clearBoardClock(room);            // nobody's clock runs on a turn nobody can take
   pushState(room);
   clearTimeout(room.nStuckTimer);
-  room.nStuckTimer = setTimeout(() => {
+  room.nStuckTimer = later(() => {
     if (!rooms.has(room.id) || room.paused || !room.n) return;
     if (!Nardi.stuck(room.n)) return;      // a resume or an undo got there first
     Nardi.endTurn(room.n);
@@ -965,6 +1016,7 @@ function nardiAdvance(room) {
    engine likes best, one move at a time so the other player can watch. */
 function nardiBotTurn(room, force) {
   if (!rooms.has(room.id) || room.paused || !room.n) return;
+  clearTimeout(room.nBotTimer);
   const n = room.n;
   if (n.phase === "over" || n.phase === "roundOver") return;
   const p = at(room, n.side);
@@ -974,12 +1026,18 @@ function nardiBotTurn(room, force) {
   if (n.phase === "roll") {
     Nardi.roll(n);
     pushState(room);
-    if (n.phase !== "move") { setTimeout(() => nardiAdvance(room), BOARD_BOT_PAUSE); return; }
+    if (n.phase !== "move") { later(() => nardiAdvance(room), BOARD_BOT_PAUSE); return; }
     /* The computer gets stuck the same way a person does, and the person on
        the other side of the table is owed the same moment to see why the turn
        went past them. */
     if (nardiStuck(room)) return;
+    /* The dice are thrown on the other player's screen and have to land and be
+       read there before anything is done with them. */
+    clearTimeout(room.nBotTimer);
+    room.nBotTimer = later(() => { if (room.n === n) nardiBotTurn(room, force); }, DICE_LOOK);
+    return;
   }
+  if (n.phase !== "move") return;
   const plan = Nardi.bestTurn(n);
   const side = n.side;
   let k = 0;
@@ -994,12 +1052,12 @@ function nardiBotTurn(room, force) {
     Nardi.move(n, m.from, m.die);
     pushState(room);
     if (n.phase !== "move") { nardiAdvance(room); return; }
-    setTimeout(next, 420);
+    later(next, 420);
   })();
 }
 function nardiMaybeBot(room) {
   const p = at(room, room.n.side);
-  if (p && p.bot) setTimeout(() => nardiBotTurn(room), BOARD_BOT_PAUSE);
+  if (p && p.bot) later(() => nardiBotTurn(room), BOARD_BOT_PAUSE);
 }
 
 /* A seat nobody is filling still has to throw its opening die, or the match
@@ -1008,6 +1066,9 @@ function nardiMaybeBot(room) {
 function nardiMaybeOpen(room) {
   const n = room.n;
   if (!n || n.phase !== "opening") return;
+  // a die thrown on a tie must not be answered by the throw before it
+  (room.openTimers || []).forEach(clearTimeout);
+  room.openTimers = [];
   room.players.forEach((p) => {
     if (!Nardi.owesOpening(n, p.seat)) return;
     /* The turn clock does not fit here: the opening belongs to both players
@@ -1019,12 +1080,12 @@ function nardiMaybeOpen(room) {
        decision in it: nothing about the game changes depending on when you
        press it, which is exactly why it can be pressed for you. */
     const wait = p.bot ? BOARD_BOT_PAUSE : moveTimeOf(room);
-    setTimeout(() => {
+    room.openTimers.push(later(() => {
       if (!rooms.has(room.id) || !room.n || room.n.phase !== "opening") return;
       if (room.paused || !Nardi.owesOpening(room.n, p.seat)) return;
       Nardi.openRoll(room.n, p.seat);
       nardiAdvance(room);
-    }, wait);
+    }, wait));
   });
 }
 
@@ -1035,7 +1096,7 @@ function nardiRoundOver(room) {
   room.reveal = { winner: n.roundWinner, worth: n.roundWorth, why: n.log || "" };
   say(room, n.log || "");
   pushState(room);
-  setTimeout(() => {
+  later(() => {
     if (!rooms.has(room.id) || room.phase !== "roundEnd") return;
     if (room.paused) { room.pendingNextRound = true; return; }
     Nardi.nextRound(n);
@@ -1083,11 +1144,11 @@ function nardiView(room, seat) {
   const other = room.players.find((p) => p.seat !== seat) || {};
   return Object.assign({}, base, {
     pts: n.pts.slice(), bar: n.bar.slice(), off: n.off.slice(),
-    undo: (room.nHist || []).length,
+    undo: nardiUndos(room),
     stakeMul: room.stakeMul || 1,
     offer: room.offer ? { by: room.offer.by, to: room.offer.to,
                           value: (room.stakeMul || 1) * 2 } : null,
-    mayDouble: !room.offer && n.phase === "roll" && n.side === seat &&
+    mayDouble: !room.offer && !room.offerLapsed && n.phase === "roll" && n.side === seat &&
                (room.stakeMul || 1) < 8 &&
                (room.cubeOwner === null || room.cubeOwner === seat),
     side: n.side, dice: n.dice ? n.dice.slice() : null, left: n.left.slice(),
@@ -1155,12 +1216,12 @@ function damkaBotMove(room, force) {
     Damka.move(d, mv.from, mv.to);
     pushState(room);
     if (d.phase === "over" || d.side !== side) { damkaAdvance(room); return; }
-    setTimeout(step, 420);         // a jump that goes on is still the same turn
+    later(step, 420);         // a jump that goes on is still the same turn
   })();
 }
 function damkaMaybeBot(room) {
   const p = at(room, room.d.side);
-  if (p && p.bot) setTimeout(() => damkaBotMove(room), BOARD_BOT_PAUSE);
+  if (p && p.bot) later(() => damkaBotMove(room), BOARD_BOT_PAUSE);
 }
 
 function damkaOver(room) {
@@ -1170,7 +1231,7 @@ function damkaOver(room) {
   room.players.forEach((p) => {
     const won = d.winner === p.seat;
     // a draw is written down as a match played and not won by either
-    awardMatch(room, p, won);
+    awardMatch(room, p, d.winner === null ? null : won);
     const s = io.sockets.sockets.get(p.id);
     if (s) s.emit("matchOver", {
       youWon: won, scores: null, myTeam: p.seat, target: 0, size: room.size,
@@ -1280,7 +1341,7 @@ function jokerBotMove(room, force) {
 }
 function jokerMaybeBot(room) {
   const p = at(room, room.j.turn);
-  if (p && p.bot) setTimeout(() => jokerBotMove(room), 900);
+  if (p && p.bot) later(() => jokerBotMove(room), 900);
 }
 
 function jokerAdvance(room) {
@@ -1305,7 +1366,7 @@ function jokerHandOver(room) {
   room.phase = "roundEnd";
   say(room, "ხელი დასრულდა");
   pushState(room);
-  setTimeout(function () {
+  later(function () {
     if (!rooms.has(room.id) || room.phase !== "roundEnd") return;
     if (room.paused) { room.pendingNextRound = true; return; }
     jokerNextHand(room);
@@ -1422,7 +1483,7 @@ function maybeStart(room) {
   if (c0 === 2 && c1 === 2) { clearAuto(room); go(room); return true; }
   if (!room.autoTimer) {
     room.autoStartAt = Date.now() + PAIR_GRACE;
-    room.autoTimer = setTimeout(() => {
+    room.autoTimer = later(() => {
       room.autoTimer = null;
       if (rooms.has(room.id) && room.phase === "wait" && room.players.length === room.size) go(room);
     }, PAIR_GRACE);
@@ -1682,11 +1743,15 @@ function awardMatch(room, p, won) {
      written down as theirs. A player who leaves is booked there and then,
      so this also has to refuse to write the same match down twice. */
   if (p.gone) won = false;
+  const drawn = won === null;     // dead level: nobody pays and nobody is paid
+  won = !!won;
   if (p.settled) return;
   p.settled = true;
   touch(room, p, (pr) => {
     pr.stats.matches++;
-    if (won) {
+    if (drawn) {
+      // played and not won, and not lost either: nothing moves
+    } else if (won) {
       pr.stats.matchWins++;
       pr.stats.streak++;
       pr.stats.bestStreak = Math.max(pr.stats.bestStreak, pr.stats.streak);
@@ -1698,16 +1763,18 @@ function awardMatch(room, p, won) {
     /* The board counts ONLINE matches only. A practice game against the
        computer already pays no coins, and it must not pay rank either — a
        leaderboard a player can farm against a bot is a list of who left their
-       phone on longest. `room.players` holds a human other than this one
-       exactly when there was somebody to beat. */
-    const real = room.players.some((o) => o !== p && !o.bot);
+       phone on longest. Every chair at an online table was
+       taken by a person, whoever is sitting in it by the end: asking who is a
+       computer NOW meant that beating somebody who walked out counted for
+       nothing. */
+    const real = room.players.some((o) => o !== p);
     if (real) {
       const b = freshBoard(pr);
       b.played++;
       /* The rating moves here and nowhere else, on the same line as the coins
          and by the same rule: what the room is worth decides how much. */
       const w = weightOf(stakeFor(room.target));
-      const move = Math.round(RATING_WIN * w) * (won ? 1 : -1);
+      const move = Math.round(RATING_WIN * w) * (drawn ? 0 : won ? 1 : -1);
       pr.rating = Math.max(0, Math.round((pr.rating || 0) + move));
       p.lastRating = { move, after: pr.rating };
       if (won) {
@@ -1721,8 +1788,9 @@ function awardMatch(room, p, won) {
     /* The cube multiplies what the match is worth. It lives on the room, and
        it is applied here, where the only settling happens. */
     const stake = stakeFor(room.target) * (room.stakeMul || 1);
-    pr.coins = Math.max(0, pr.coins + (won ? stake : -stake));
-    p.lastSettle = { stake, delta: won ? stake : -stake, after: pr.coins };
+    const delta = drawn ? 0 : won ? stake : -stake;
+    pr.coins = Math.max(0, pr.coins + delta);
+    p.lastSettle = { stake, delta, after: pr.coins };
   });
 }
 
@@ -1786,7 +1854,7 @@ function endRound(room, winnerSeat) {
   } else {
     room.phase = "roundEnd";
     pushState(room);
-    setTimeout(() => {
+    later(() => {
       if (!rooms.has(room.id) || room.phase !== "roundEnd") return;
       if (room.paused) { room.pendingNextRound = true; return; }  // wait for the drop
       startRound(room, false);
@@ -1867,7 +1935,9 @@ io.on("connection", (socket) => {
     let nm = clean(who && who.name);
     // two players may pick the same name — keep them tellable apart
     if (room.players.some((p) => p.name === nm)) nm = nm + " (2)";
-    const idx = room.players.length;
+    // the lowest free number: somebody may have left the middle of the row
+    let idx = 0;
+    while (room.players.some((p) => p.idx === idx)) idx++;
     // team stays null until the player picks a partner (or the table fills up);
     // token is how we recognise them if their connection drops
     room.players.push({ id: socket.id, name: nm, idx, seat: idx, team: null,
@@ -1917,11 +1987,8 @@ io.on("connection", (socket) => {
      sitting in it. After a drop they come back on a new socket, and the chair
      is theirs by token — which is the whole point of holding it. */
   function heldRoom(sock, token) {
-    const mine = roomOf(sock);
-    if (mine) return mine;
-    if (!token || typeof token !== "string") return null;
-    return [...rooms.values()].find((r) =>
-      r.players.some((x) => x.token === token && !x.gone)) || null;
+    const held = chairOf(token);
+    return (held && held.room) || roomOf(sock) || null;
   }
 
   /* Nobody sits at two tables. A live one holds them until they say they mean
@@ -1945,16 +2012,32 @@ io.on("connection", (socket) => {
     return false;
   }
 
-  on("quickJoin", async (payload) => {
+  /* Sitting down waits on Google and on the store, and two taps used to pass
+     the check above together and take two chairs. One at a time per screen —
+     and a screen that has gone while we were asking is not seated at all. */
+  const sitting = (fn) => async (payload) => {
+    if (socket.data.joining) return;
+    socket.data.joining = true;
+    try { await fn(payload); } finally { socket.data.joining = false; }
+  };
+  const stillHere = (token) => socket.connected && !busyElsewhere(socket, token);
+
+  on("quickJoin", sitting(async (payload) => {
     if (busyElsewhere(socket, payload && payload.token)) return;
     const { name, token, auth } = payload;
     const { game, variant, size: sz, target: t, openMalutka, teams } = tableWanted(payload);
     const who = await whoIs(auth, name);
+    if (!stillHere(token)) return;
+    /* Any table of this shape that is still short of a player — the fullest
+       first. Asked of the tables themselves rather than of a list kept beside
+       them: the list forgot a table the moment anybody left it, and the three
+       who had stayed were never joined by a fourth. */
     const key = waitKey(t, sz, game, variant, openMalutka, teams);
-    let room = waiting.has(key) ? rooms.get(waiting.get(key)) : null;
-    if (room && room.players.length < room.size) {
+    let room = [...rooms.values()]
+      .filter((x) => x.quick === key && x.phase === "wait" && x.players.length < x.size)
+      .sort((a, b) => b.players.length - a.players.length)[0];
+    if (room) {
       seat(room, who, token);
-      if (room.players.length >= room.size) waiting.delete(key);
       say(room, room.players.length >= room.size
         ? (sz === 4 ? "მაგიდა შედგა — აირჩიეთ წყვილები" : "მოწინააღმდეგე მოიძებნა!")
         : `ველოდებით — ${room.players.length}/${room.size}`);
@@ -1962,23 +2045,24 @@ io.on("connection", (socket) => {
     } else {
       room = createRoom(t, false, sz, { game, variant, openMalutka, teams });
       seat(room, who, token);
-      waiting.set(key, room.id);
+      room.quick = key;
       say(room, `ველოდებით — 1/${sz}`);
       pushState(room);
     }
-  });
+  }));
 
   // --- private table: create / join by code ---
-  on("createTable", async (payload) => {
+  on("createTable", sitting(async (payload) => {
     if (busyElsewhere(socket, payload && payload.token)) return;
     const { name, token, auth } = payload;
     const { game, variant, size: sz, target: t, openMalutka, teams } = tableWanted(payload);
     const who = await whoIs(auth, name);
+    if (!stillHere(token)) return;
     const room = createRoom(t, true, sz, { game, variant, openMalutka, teams });
     seat(room, who, token);
     say(room, "გაუზიარე კოდი მეგობრებს");
     pushState(room);
-  });
+  }));
 
   /* ---------------------------------------------------------------- *
    * A code names a TABLE, and a table is one game
@@ -2010,7 +2094,7 @@ io.on("connection", (socket) => {
                                   : { code: String(code || "").toUpperCase(), missing: true });
   });
 
-  on("joinTable", async ({ code, name, token, auth, game, variant, size, teams }) => {
+  on("joinTable", sitting(async ({ code, name, token, auth, game, variant, size, teams }) => {
     if (busyElsewhere(socket, token)) return;
     const room = findTable(code);
     if (!room) return socket.emit("joinError", "ასეთი მაგიდა ვერ მოიძებნა");
@@ -2023,13 +2107,15 @@ io.on("connection", (socket) => {
     if (wrong) return socket.emit("wrongTable", tableInfo(room));
     if (room.players.length >= room.size) return socket.emit("joinError", "მაგიდა უკვე სავსეა");
     const who = await whoIs(auth, name);
+    if (!stillHere(token)) return;
+    if (!rooms.has(room.id)) return socket.emit("joinError", "ასეთი მაგიდა ვერ მოიძებნა");
     if (room.players.length >= room.size) return socket.emit("joinError", "მაგიდა უკვე სავსეა");
     seat(room, who, token);
     say(room, room.players.length >= room.size
       ? (room.size === 4 ? "მაგიდა შედგა — აირჩიეთ წყვილები" : "მეგობარი შემოვიდა!")
       : `ველოდებით — ${room.players.length}/${room.size}`);
     if (!maybeStart(room)) pushState(room);
-  });
+  }));
 
   // --- 2v2 waiting room: pick who you play with ---
   on("choosePartner", ({ idx }) => {
@@ -2082,9 +2168,9 @@ io.on("connection", (socket) => {
     const room = roomOf(socket); if (!room || room.phase !== "draw" || room.paused) return;
     const s = seatOf(room, socket); const g = room.g;
     if (s < 0 || g.turn !== s) return;
-    spendOvertime(room);          // pay for the thinking time actually used
     const t = Ozi.drawSlot(g, s, slot);
     if (!t) return;
+    acted(room);
     say(room, `${at(room, s).name} აიღო ბაზრიდან`);
     advance(room);   // may need to draw again, or can now play
   });
@@ -2119,11 +2205,12 @@ io.on("connection", (socket) => {
   });
 
   on("nRoll", () => {
-    acted(roomOf(socket));   // pay for the thinking time actually used
     const room = boardRoom("nardi", "n");
     if (!room || room.phase !== "play" || room.offer) return;
     const n = room.n;
     if (n.side !== mySeat(room) || n.phase !== "roll") return;
+    acted(room);
+    room.offerLapsed = false;
     Nardi.roll(n);
     nardiAdvance(room);
   });
@@ -2133,7 +2220,6 @@ io.on("connection", (socket) => {
      than an inverse — there is no arithmetic to get wrong, and a hit checker
      comes back off the bar by itself. */
   on("nMove", (msg) => {
-    acted(roomOf(socket));   // pay for the thinking time actually used
     const room = boardRoom("nardi", "n");
     if (!room || room.phase !== "play") return;
     const n = room.n;
@@ -2142,15 +2228,19 @@ io.on("connection", (socket) => {
     if (!Number.isInteger(from) || !Number.isInteger(die)) return;
     const was = n.side;
     const before = JSON.stringify(n);
+    const forced = Nardi.isForced(n, from, die);
     if (!Nardi.move(n, from, die, true)) return;
     if (!room.nHist) room.nHist = [];
-    room.nHist.push(before);
+    room.nHist.push({ was: before, forced });
     /* Dice still in hand that the board will not take are thrown away here,
        not left for the player to dismiss. A die you spent is a decision and
        the turn waits for you; a die you could never play is not. */
-    if (nardiStuck(room)) return;
-    // still the same turn: send the board and leave the clock where it is
-    if (n.phase === "move" && n.side === was) { armBoardClock(room, was); pushState(room); return; }
+    if (Nardi.stuck(n)) { nardiStuck(room, true); return; }
+    /* Still the same turn: send the board and leave the clock exactly where it
+       is. It was started again here, and a move put down and taken back bought
+       a fresh forty seconds for as long as anybody cared to go on doing it. */
+    if (n.phase === "move" && n.side === was) { pushState(room); return; }
+    acted(room);
     nardiAdvance(room);
   });
 
@@ -2160,21 +2250,23 @@ io.on("connection", (socket) => {
      player takes it or gives up the match at the price it stands at now. */
   on("nDouble", () => {
     const room = boardRoom("nardi", "n");
-    if (!room || room.phase !== "play" || room.paused || room.offer) return;
+    if (!room || room.phase !== "play" || room.paused || room.offer || room.offerLapsed) return;
     const n = room.n, seat = mySeat(room);
     if (n.side !== seat || n.phase !== "roll") return;
     if ((room.stakeMul || 1) >= 8) return;
     if (room.cubeOwner !== null && room.cubeOwner !== seat) return;
     if (room.players.length < 2 || room.players.some((p) => p.bot)) return;
+    acted(room);
     room.offer = { by: seat, to: 1 - seat };
     clearBoardClock(room);
     /* An unanswered question must not lock the table. It simply lapses, and
        the player who offered rolls as if they never had — nobody can be hurt
        by a dropped connection that way. */
     clearTimeout(room.offerTimer);
-    room.offerTimer = setTimeout(() => {
-      if (!rooms.has(room.id) || !room.offer) return;
+    room.offerTimer = later(() => {
+      if (!rooms.has(room.id) || !room.offer || room.phase !== "play") return;
       room.offer = null;
+      room.offerLapsed = true;        // once a turn: asking again is only stalling
       nardiAdvance(room);
     }, 30000);
     pushState(room);
@@ -2196,29 +2288,32 @@ io.on("connection", (socket) => {
   });
 
   on("nUndo", () => {
-    acted(roomOf(socket));   // pay for the thinking time actually used
     const room = boardRoom("nardi", "n");
     if (!room || room.phase !== "play" || room.paused) return;
     const n = room.n;
     if (n.side !== mySeat(room) || n.phase !== "move") return;
-    if (!room.nHist || !room.nHist.length) return;
-    room.n = JSON.parse(room.nHist.pop());
-    armBoardClock(room, room.n.side);
+    if (!nardiUndos(room)) return;
+    /* Back to the last DECISION: what played itself after it goes too, or it
+       would only be put back to play itself again. */
+    let h;
+    do h = room.nHist.pop(); while (h.forced);
+    room.n = JSON.parse(h.was);
+    // the clock is only stopped if the board had just run out of moves
+    if (!room.moveTimer) armBoardClock(room, room.n.side, room.clockLeft);
     pushState(room);
   });
 
   on("nDone", () => {
-    acted(roomOf(socket));   // pay for the thinking time actually used
     const room = boardRoom("nardi", "n");
     if (!room || room.phase !== "play" || room.paused) return;
     const n = room.n;
     if (n.side !== mySeat(room) || !Nardi.turnOver(n)) return;
+    acted(room);
     Nardi.endTurn(n);
     nardiAdvance(room);
   });
 
   on("dMove", (msg) => {
-    acted(roomOf(socket));   // pay for the thinking time actually used
     const room = boardRoom("damka", "d");
     if (!room || room.phase !== "play") return;
     const d = room.d;
@@ -2227,6 +2322,7 @@ io.on("connection", (socket) => {
     if (!Number.isInteger(from) || !Number.isInteger(to)) return;
     const was = d.side;
     if (!Damka.move(d, from, to)) return;
+    acted(room);
     /* A jump that can go on has not ended the turn, and the engine says so by
        not handing it over. The clock stays with the same player. */
     if (d.phase === "move" && d.side === was) { armBoardClock(room, was); pushState(room); return; }
@@ -2249,30 +2345,40 @@ io.on("connection", (socket) => {
   function buraPutDown(room, seat, cards, unturned, said) {
     const ok = unturned ? Bura.malutka(room.b, seat) : Bura.lead(room.b, seat, cards);
     if (!ok) return false;
+    acted(room);
     startBuraTrick(room, room.b.lead.cards.slice(), room.b.lead.seat);
     say(room, said);
     buraAdvance(room);
     return true;
   }
 
-  on("bLead", ({ cards, unturned }) => {
-    acted(roomOf(socket));   // pay for the thinking time actually used
+  /* A card is two whole numbers. Anything else that merely LOOKS equal to one
+     used to be found in the hand, taken out of it, and lost. */
+  const cardsFrom = (list) => {
+    if (!Array.isArray(list) || list.length > 5) return null;
+    const ok = list.every((c) => Array.isArray(c) && c.length === 2 && c.every(Number.isInteger));
+    return ok ? list.map((c) => [c[0], c[1]]) : null;
+  };
+
+  on("bLead", ({ cards: sent, unturned }) => {
     const room = buraRoom(); if (!room || room.phase !== "play") return;
     const seat = seatOf(room, socket); if (seat < 0) return;
-    if (!Array.isArray(cards) || !cards.length || cards.length > 5) return;
+    const cards = cardsFrom(sent);
+    if (!cards || !cards.length) return;
     // a malutka may land on an empty table or straight back on a lead
     buraPutDown(room, seat, cards, unturned,
-      at(room, seat).name + (unturned ? " — მალუტკა!" : " ჩამოვიდა " + cards.length + " ქვით"));
+      at(room, seat).name + (unturned ? " — მალუტკა!" : " ჩამოვიდა " + cards.length + " კარტით"));
   });
 
-  on("bAnswer", ({ cards }) => {
-    acted(roomOf(socket));   // pay for the thinking time actually used
+  on("bAnswer", ({ cards: sent }) => {
     const room = buraRoom(); if (!room || room.phase !== "play" || !room.b.lead) return;
     const seat = seatOf(room, socket); if (seat < 0) return;
-    if (!Array.isArray(cards)) return;
+    const cards = cardsFrom(sent);
+    if (!cards) return;
     const already = Bura.committed(room.b, seat);
     const took = Bura.answer(room.b, seat, cards);
     if (took == null) return;
+    acted(room);
     recordBuraAnswer(room, seat, already.concat(cards), already.length, took);
     if (took !== -1)
       say(room, took === seat ? at(room, seat).name + " გაჭრა" : at(room, seat).name + " ვერ გაჭრა");
@@ -2280,28 +2386,28 @@ io.on("connection", (socket) => {
   });
 
   on("bCall", () => {
-    acted(roomOf(socket));   // pay for the thinking time actually used
     const room = buraRoom(); if (!room || room.phase !== "play") return;
     const seat = seatOf(room, socket); if (seat < 0) return;
     if (!Bura.call(room.b, seat)) return;
+    acted(room);
     say(room, at(room, seat).name + ": " + Bura.CALLS[room.b.bid.pending.level - 1]);
-    pushState(room);
+    buraAdvance(room);              // the clock is now on whoever has to answer
   });
 
   on("bAccept", () => {
-    acted(roomOf(socket));   // pay for the thinking time actually used
-    const room = buraRoom(); if (!room) return;
+    const room = buraRoom(); if (!room || room.phase !== "play") return;
     const seat = seatOf(room, socket); if (seat < 0) return;
     if (!Bura.acceptCall(room.b, seat)) return;
+    acted(room);
     say(room, at(room, seat).name + " მიიღო");
     buraAdvance(room);
   });
 
   on("bConcede", () => {
-    acted(roomOf(socket));   // pay for the thinking time actually used
-    const room = buraRoom(); if (!room) return;
+    const room = buraRoom(); if (!room || room.phase !== "play") return;
     const seat = seatOf(room, socket); if (seat < 0) return;
     if (!Bura.concede(room.b, seat)) return;
+    acted(room);
     say(room, at(room, seat).name + " დათმო");
     buraRoundOver(room);
   });
@@ -2310,7 +2416,6 @@ io.on("connection", (socket) => {
      wins the round only by taking the trick, which the engine settles. */
   // the same move as a malutka, announced differently — one code path
   on("bBura", () => {
-    acted(roomOf(socket));   // pay for the thinking time actually used
     const room = buraRoom(); if (!room || room.phase !== "play") return;
     const seat = seatOf(room, socket); if (seat < 0) return;
     buraPutDown(room, seat, null, true, at(room, seat).name + ": ბურა!");
@@ -2327,31 +2432,31 @@ io.on("connection", (socket) => {
   };
 
   on("jChoose", ({ trump }) => {
-    acted(roomOf(socket));   // pay for the thinking time actually used
     const room = jokerRoom(); if (!room || room.phase !== "play") return;
     const seat = seatOf(room, socket); if (seat < 0) return;
     const t = trump === "bez" ? Joker.NOTRUMP : trump;
     if (!Joker.chooseTrump(room.j, seat, t)) return;
+    acted(room);
     say(room, at(room, seat).name + " — "
       + (room.j.trump === Joker.NOTRUMP ? "ბეზი" : Joker.SUITS[room.j.trump]));
     jokerAdvance(room);
   });
 
   on("jBid", ({ n }) => {
-    acted(roomOf(socket));   // pay for the thinking time actually used
     const room = jokerRoom(); if (!room || room.phase !== "play") return;
     const seat = seatOf(room, socket); if (seat < 0) return;
     if (!Joker.bid(room.j, seat, n)) return;
+    acted(room);
     say(room, at(room, seat).name + ": " + n);
     jokerAdvance(room);
   });
 
   on("jPlay", ({ card, high, suit }) => {
-    acted(roomOf(socket));   // pay for the thinking time actually used
     const room = jokerRoom(); if (!room || room.phase !== "play") return;
     const seat = seatOf(room, socket); if (seat < 0) return;
-    if (!Array.isArray(card) || card.length !== 2) return;
+    if (!Array.isArray(card) || card.length !== 2 || !card.every(Number.isInteger)) return;
     if (!Joker.play(room.j, seat, card, { high, suit })) return;
+    acted(room);
     jokerAdvance(room);
   });
 
@@ -2360,6 +2465,7 @@ io.on("connection", (socket) => {
     const seat = seatOf(room, socket); if (seat < 0) return;
     const r = Bura.sayVar(room.b, seat);
     if (!r) return;
+    acted(room);
     say(room, at(room, seat).name + (r.right ? ": ვარ — სწორი!" : ": ვარ — არასწორი"));
     buraRoundOver(room);
   });
@@ -2504,7 +2610,8 @@ io.on("connection", (socket) => {
              wins: b.wins || 0, played: b.played || 0,
              best: b.best || 0, rank: at < 0 ? null : at + 1, of: all.length };
     }
-    socket.emit("board", { season: seasonOf(), top, me });
+    // an id is what a guest signs in WITH — it never leaves the server
+    socket.emit("board", { season: seasonOf(), top: top.map(({ id, ...row }) => row), me });
   });
 
   on("leaveRoom", () => leave(socket, true));   // deliberate exit
@@ -2563,11 +2670,9 @@ io.on("connection", (socket) => {
      phone died. The token is what proves the chair is theirs, the same as
      it does for coming back. */
   on("giveUpSeat", (msg) => {
-    const token = msg && msg.token;
-    if (!token || typeof token !== "string") return socket.emit("atTable", null);
-    const room = [...rooms.values()].find((r) => r.players.some((p) => p.token === token));
-    if (!room) return socket.emit("atTable", null);
-    const p = room.players.find((x) => x.token === token);
+    const held = chairOf(msg && msg.token);
+    if (!held) return socket.emit("atTable", null);
+    const { room, p } = held;
     p.id = socket.id;                 // so the seat is found the ordinary way
     socket.data.roomId = room.id;
     leave(socket, true);
@@ -2590,6 +2695,13 @@ io.on("connection", (socket) => {
   }
   function resumeRound(room) {
     if (room.game === "joker") { jokerNextHand(room); return; }
+    if (room.game === "nardi") {
+      Nardi.nextRound(room.n);
+      room.reveal = null;
+      room.phase = "play";
+      nardiAdvance(room);
+      return;
+    }
     if (room.game !== "bura") { startRound(room, false); return; }
     Bura.nextRound(room.b);
     room.lastTrick = null;
@@ -2598,16 +2710,30 @@ io.on("connection", (socket) => {
     buraAdvance(room);
   }
 
+  /* The table goes on from wherever it stands. Between hands there is nothing
+     to play on with: the next one is dealt by its own timer, or here if that
+     timer has already come and gone while everybody was waiting. Playing on
+     regardless finished the same hand twice and wrote it down twice. */
+  function goOn(room) {
+    refreshPause(room);
+    if (room.paused) { pushState(room); return; }
+    if (room.phase === "roundEnd") {
+      if (room.pendingNextRound) { room.pendingNextRound = false; resumeRound(room); return; }
+      pushState(room);
+      return;
+    }
+    if (room.phase === "play" || room.phase === "draw") { carryOn(room); return; }
+    pushState(room);
+  }
+
   /* "Am I still at a table?" The front page asks this the moment it opens, so
      a player who closed the tab, lost the tunnel or simply wandered off is put
      back where they were rather than being offered a fresh game. A chair given
      up on purpose is not a chair to go back to. */
   on("whereAmI", ({ token }) => {
-    if (!token) return socket.emit("atTable", null);
-    const room = [...rooms.values()].find((r) =>
-      r.players.some((p) => p.token === token && !p.gone));
-    if (!room || room.phase === "over") return socket.emit("atTable", null);
-    const p = room.players.find((x) => x.token === token);
+    const held = chairOf(token);
+    if (!held) return socket.emit("atTable", null);
+    const { room, p } = held;
     socket.emit("atTable", {
       game: room.game, size: room.size, code: room.code,
       variant: room.variant, phase: room.phase,
@@ -2616,30 +2742,27 @@ io.on("connection", (socket) => {
   });
 
   on("resume", ({ token, game }) => {
-    if (!token) return socket.emit("resumeFailed");
-    const room = [...rooms.values()].find((r) => r.players.some((p) => p.token === token));
-    if (!room || room.phase === "over") return socket.emit("resumeFailed");
+    const held = chairOf(token);
+    if (!held) return socket.emit("resumeFailed");
+    const { room, p } = held;
     /* The chair is found by token alone, so a screen can be asked to take back
        a chair at a table it does not know how to draw: the ჯოკერი screen
        reloaded while the held chair is at a ბურა table. It says which game it
        is, and a screen that has come to the wrong table is turned away — the
        front page knows which screen the chair belongs to. */
     if (game && game !== room.game) return socket.emit("resumeFailed");
-    const p = room.players.find((x) => x.token === token);
-    if (p.gone) return socket.emit("resumeFailed");   // they said yes to leaving
+    clearTimeout(p.dropTimer); p.dropTimer = null;
     p.id = socket.id; p.online = true;
     // whatever the computer was doing in their chair, it stops
     p.away = false; p.bot = false;
     socket.data.roomId = room.id;
     socket.join(room.id);
-    if (room.players.every((x) => x.online !== false)) {
-      clearTimeout(room.dropTimer); room.dropTimer = null;
-      room.paused = false; room.resumeBy = null;
-      say(room, `${p.name} დაბრუნდა`);
-      if (room.pendingNextRound) { room.pendingNextRound = false; resumeRound(room); return; }
-      if (room.phase === "play" || room.phase === "draw") { carryOn(room); return; }
-    }
-    pushState(room);
+    say(room, `${p.name} დაბრუნდა`);
+    /* A table that was waiting goes on. One that was not — the computer had
+       taken their turns — only has to be stopped if the turn is theirs right
+       now; anybody else's clock is left exactly where it stands. */
+    if (room.paused || onClock(room) === p) goOn(room);
+    else pushState(room);
   });
 
   /* Leaving, and being away.
@@ -2668,9 +2791,12 @@ io.on("connection", (socket) => {
     // before the match starts (or after it ends) a leaver is simply removed
     if (room.phase === "wait" || room.phase === "over") {
       room.players = room.players.filter((x) => x.id !== sock.id);
-      for (const [k, id] of waiting) if (id === room.id) waiting.delete(k);
+      clearTimeout(p.dropTimer);
       clearAuto(room);
-      if (room.players.length === 0) { closeRoom(room); return; }
+      const empty = room.phase === "over"
+        ? !room.players.some((x) => io.sockets.sockets.has(x.id))
+        : room.players.length === 0;
+      if (empty) { closeRoom(room); return; }
       if (room.phase === "wait") {
         say(room, `${p.name} გავიდა — ${room.players.length}/${room.size}`);
         pushState(room);
@@ -2681,31 +2807,37 @@ io.on("connection", (socket) => {
     // said yes to the question: the chair is given up for good
     if (quit) {
       p.gone = true;
+      clearTimeout(p.dropTimer);
       if (abandonSeat(room, p).dead) { endMatchEarly(room, p.name); return; }
       // the table plays on without them; the match is lost from this moment,
       // not whenever the others happen to finish it
       if (room.g || room.b || room.j) awardMatch(room, p, false);
-      carryOn(room);
+      goOn(room);
       return;
     }
 
     // away: hold the chair, and hold the table for a moment in case it is a blink
+    acted(room);                       // what they used is used
+    clearClock(room);                  // and nobody's runs while the table waits
     p.online = false;
     p.id = null;
     room.paused = true;
     room.resumeBy = Date.now() + RECONNECT_GRACE;
     say(room, `${p.name} — კავშირი გაწყდა, ველოდებით…`);
     pushState(room);
-    clearTimeout(room.dropTimer);
-    room.dropTimer = setTimeout(() => {
-      if (!rooms.has(room.id) || p.online) return;
+    /* One wait per player, not one per table: with a single timer the second
+       to drop cancelled the wait for the first, and the table stood paused for
+       good. */
+    clearTimeout(p.dropTimer);
+    p.dropTimer = later(() => {
+      p.dropTimer = null;
+      if (!rooms.has(room.id) || p.online || p.gone || room.phase === "over") return;
       if (room.size === 4) {
         /* Four at the table: the computer sits in for them and the game goes
            on. The chair stays theirs — nothing here gives it away. */
         p.away = true; p.bot = true;
         say(room, `${p.name} — ადგილი დაცულია, ქვებს კომპიუტერი აგრძელებს`);
-        refreshPause(room);
-        carryOn(room);
+        goOn(room);
         return;
       }
       // two at the table: their time is out, and the match goes to the other
@@ -2723,7 +2855,7 @@ io.on("connection", (socket) => {
      whoever ran out of time. Anybody else at the table stayed. */
   function endMatchEarly(room, name) {
     room.phase = "over"; room.paused = false;
-    clearTimeout(room.dropTimer); room.dropTimer = null;
+    clearClock(room);
     room.players.forEach((o) => {
       const stayed = !o.gone && !o.away && o.online !== false;
       awardMatch(room, o, stayed);

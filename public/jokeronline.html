@@ -19,9 +19,11 @@
   <link rel="stylesheet" href="css/base.css" />
   <link rel="stylesheet" href="css/table.css" />
   <link rel="stylesheet" href="css/cards.css" />
+  <link rel="stylesheet" href="css/ui.css" />
   <script src="js/progress.js"></script>
   <script src="js/theme.js"></script>
   <script src="js/i18n.js"></script>
+  <script src="js/ui.js"></script>
   <script src="js/viewport.js"></script>
   <script src="js/fullscreen.js"></script>
 </head>
@@ -30,7 +32,7 @@
     <div class="top">
       <div class="barEnd">
       <button class="back" onclick="quit()">←</button>
-      <button class="histBtn" id="histBtn" onclick="toggleHist()">📋 ისტორია <span class="chev">▾</span></button>
+      <button class="histBtn" id="histBtn" onclick="toggleHist()">📋 <span class="lbl">ისტორია</span> <span class="chev">▾</span></button>
       <div class="jkScores" id="scores"></div></div>
       <div class="info">
         <span class="stat"><span class="k">სეტი</span><b id="setNo">1</b></span>
@@ -113,6 +115,7 @@
       <h2>თამაში შეჩერებულია</h2>
       <div class="spin"></div>
       <p id="pauseText">ველოდებით მოთამაშეს…</p>
+      <p><b id="pauseLeft"></b></p>
     </div>
   </div>
 
@@ -127,6 +130,8 @@
   <script src="js/joker.js"></script>
   <script src="js/coins.js"></script>
   <script src="js/versus.js"></script>
+  <script src="js/motion.js"></script>
+  <script src="js/cards.js"></script>
   <script src="js/sound.js"></script>
   <script src="js/haptic.js"></script>
   <script src="js/turnring.js"></script>
@@ -187,52 +192,9 @@
       if (!started) Leaving.confirmLeaveWaiting(go); else Leaving.confirmLeave(go);
     }
 
-    /* ---------------- drawing a card ----------------
-       The jester, and the cards, exactly as the practice screen draws them. */
-    const JESTER =
-      '<svg class="jkArt" viewBox="0 0 100 132" aria-hidden="true">'
-      + '<path class="face" d="M22 56 C21 80 27 102 39 113 C45 118 55 118 61 113 C73 102 79 80 78 56 Z"/>'
-      + '<path class="capR" d="M24 68 C17 56 12 44 11 33 C22 40 30 52 37 66 Z"/>'
-      + '<path class="capB" d="M76 68 C83 56 88 44 89 33 C78 40 70 52 63 66 Z"/>'
-      + '<path class="capR" d="M50 4 C45 24 40 46 39 66 L50 68 Z"/>'
-      + '<path class="capB" d="M50 4 C55 24 60 46 61 66 L50 68 Z"/>'
-      + '<path class="capR" d="M50 51 C34 51 24 55 18 62 C28 69 38 71 50 71 Z"/>'
-      + '<path class="capB" d="M50 51 C66 51 76 55 82 62 C72 69 62 71 50 71 Z"/>'
-      + '<circle class="bell" cx="10" cy="31" r="6.4"/>'
-      + '<circle class="bell" cx="90" cy="31" r="6.4"/>'
-      + '<path class="ink" d="M28 78 C33 70 42 73 47 83 C41 78 33 76 28 78 Z"/>'
-      + '<path class="ink" d="M72 78 C67 70 58 73 53 83 C59 78 67 76 72 78 Z"/>'
-      + '<path class="ink" d="M33 94 C40 109 60 109 67 94 C59 100 41 100 33 94 Z"/>'
-      + '</svg>';
-
-    const RED = [1, 2];
-    function cardEl(card, opts){
-      const o = opts || {};
-      const d = document.createElement("div");
-      if (Joker.isJoker(card)) {
-        d.className = "card jokerCard" + (o.small ? " small" : "") + (o.dim ? " dim" : "");
-        d.innerHTML = '<span class="rank">ჯოკ</span>' + JESTER;
-        return d;
-      }
-      d.className = "card " + (RED.includes(card[0]) ? "red" : "black")
-                  + (o.small ? " small" : "") + (o.dim ? " dim" : "");
-      const suit = Joker.SUITS[card[0]];
-      d.innerHTML = '<span class="rank">' + Joker.RANKS[card[1]] + '</span>'
-                  + '<span class="pip">' + suit + '</span>'
-                  + '<span class="big">' + suit + '</span>';
-      return d;
-    }
-    function backEl(small){
-      const d = document.createElement("div");
-      d.className = "card back" + (small ? " small" : "");
-      return d;
-    }
-    function suitEl(suit, small){
-      const d = document.createElement("div");
-      d.className = "card suitOnly " + (RED.includes(suit) ? "red" : "black") + (small ? " small" : "");
-      d.innerHTML = '<span class="pip">' + Joker.SUITS[suit] + '</span>';
-      return d;
-    }
+    /* ---------------- the cards ---------------- */
+    const { cardEl, suitEl, backEl } = Cards.deck(Joker);     // js/cards.js, for every table
+    if (window.Sound) Sound.use("card");
 
     /* ---------------- how big everything is drawn ----------------
        Measured from the screen, exactly as the practice table measures it: the
@@ -264,11 +226,12 @@
          that has not been made shorter centres the cross straight through the
          words. A chip stands taller than the words it sits beside, so the room
          kept is the room a chip needs. */
-      const padBottom = 44;
+      const padBottom = tableH < 230 ? 32 : 44;
       bt.style.paddingBottom = padBottom + "px";
 
       const r = bt.getBoundingClientRect();
-      const availH = tableH - padTop - padBottom - 4;
+      const rim = bt.offsetHeight - bt.clientHeight;      // the rail is part of the box
+      const availH = tableH - rim - padTop - padBottom - 4;
       const side = Math.min(150, Math.max(70, r.width * 0.18));
       const availW = Math.max(90, r.width - side * 2);
       let w = Math.min(availW / 2.9, availH / 2.04 / RATIO);
@@ -280,7 +243,7 @@
 
       const n = Math.max(1, (S && S.hand && S.hand.length) || 1);
       const gap = 8;
-      const byWidth = Math.floor((r.width - gap * (n + 1)) / n);
+      const byWidth = Math.floor((r.width - 104 - gap * (n + 1)) / n);   // the phrase button has the corner
       const byHeight = Math.floor((handH - 8) / RATIO);
       const hw = Math.max(22, Math.min(72, byWidth, byHeight));
       hand.style.setProperty("--jkHandW", hw + "px");
@@ -363,7 +326,7 @@
       for (let p = 0; p < 4; p++) {
         const th = document.createElement("th");
         if (p === S.seat) th.className = "me";
-        th.colSpan = 2; th.textContent = nameOfSeat(p);
+        th.colSpan = 2; th.textContent = nameOfSeat(p); th.setAttribute("data-raw", "1");
         head.appendChild(th);
       }
       t.appendChild(head);
@@ -439,13 +402,16 @@
       paintBar();
       if (histOpen) paintHist();
       placeChips();
+      /* and what changed since the last drawing is carried there, not swapped */
+      Cards.carry("joker", {
+        hand: document.getElementById("myhand"), trick: document.getElementById("trick"), trump: document.getElementById("trumpBox"),
+        pack: document.getElementById("btable"),
+        whose: (el) => seatSpot(el.closest(".trickRow").dataset.seat),
+        winner: () => seatSpot(tookSeat),
+      });
+      heard();
 
-      const pill = document.getElementById("turnPill");
-      if (S.phase === "over")  pill.textContent = "დასრულდა";
-      else if (S.myTurn)       pill.textContent = clockWords("შენი სვლა");
-      else                     pill.textContent = clockWords(nameOfSeat(S.turn) + " ფიქრობს");
-      pill.classList.toggle("mine", !!S.myTurn);
-      pill.classList.toggle("overtime", S.overtimeLeft != null);
+      paintPill();
 
       /* Last of all, once the screen has been redrawn: a hint measures the
          thing it points at, and before this it is where it was a state ago —
@@ -460,7 +426,7 @@
       d.className = "who me" + (S.myTurn ? " turn" : "");
       const across = (S.table || []).find((x) => x.rel === "across") || {};
       const nm = document.createElement("span");
-      nm.textContent = S.teams ? "შენ + " + (across.name || "პარტნიორი") : "შენ";
+      nm.textContent = S.teams ? "ჩვენ" : "შენ";
       const sc = document.createElement("b");
       sc.textContent = S.teams && S.teamScores
         ? S.teamScores[S.myTeam] : S.scores[S.seat];
@@ -495,7 +461,7 @@
           TurnRing.set(box, onClock, S.moveLeft, S.moveTime, S.overtimeLeft != null);
 
         const who = document.createElement("div");
-        who.className = "who";
+        who.className = "who"; who.setAttribute("data-raw", "1");
         who.textContent = q.name + (q.bot ? " 🤖" : "") + (q.dealer ? " 🃏" : "");
         /* The bank, and only once it has started going down. A number sitting
            at its full value all match is furniture; one that appears the first
@@ -532,6 +498,21 @@
 
     /* The trick as a cross: each card at the side of the table its player sits
        on, later ones on top, the way they land. */
+    /* Whose clock it is, repainted every second between two states. */
+    function paintPill(){
+      const pill = document.getElementById("turnPill");
+      if (!S || !S.hand) return;
+      if (S.phase === "over") TurnRing.pill(pill, "დასრულდა", null);
+      else TurnRing.pill(pill, ...clockWords(S.myTurn ? "შენი სვლა" : nameOfSeat(S.turn) + " ფიქრობს"));
+      pill.classList.toggle("mine", !!S.myTurn);
+      pill.classList.toggle("overtime", S.overtimeLeft != null);
+      const wait = document.getElementById("pauseLeft");
+      if (wait) wait.textContent = S.paused && S.resumeIn
+        ? Math.max(0, S.resumeIn - Math.floor((Date.now() - pausedAt) / 1000)) + " წმ" : "";
+    }
+    let pausedAt = 0;
+    setInterval(paintPill, 1000);
+
     /* Whose clock is running, and what it says.
 
        The seat boxes carry a bank each, but in 1v1 there are no seat boxes —
@@ -542,12 +523,29 @@
        is the match rather than the move. */
     const mmssBank = (s) => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
     function clockWords(who) {
-      if (S.overtimeLeft == null) return S.moveLeft != null ? who + " · " + S.moveLeft : who;
+      const gone = TurnRing.since(S);
+      if (S.overtimeLeft == null) return [who, S.moveLeft != null ? Math.max(0, S.moveLeft - gone) : null];
       const r = (S.roster || []).find((p) => p.seat === S.turn);
       const bank = r && r.bank != null ? r.bank : S.overtimeLeft;
-      return who + " · მარაგი " + mmssBank(bank);
+      return ["მარაგი იხარჯება", mmssBank(Math.max(0, bank - gone))];
     }
 
+    /* A card put down is heard, whoever put it down: your own when you tap it,
+       the others when they turn up on the table. */
+    let onTable = 0, handHeard = null;
+    function heard(){
+      const rows = [...document.querySelectorAll("#trick .trickRow")];
+      const last = rows[rows.length - 1];
+      if (rows.length > onTable && last && +last.dataset.seat !== S.seat) Sound.play("card");
+      onTable = rows.length;
+      if (S.handNo !== handHeard) { handHeard = S.handNo; Sound.play("shuffle"); }
+    }
+    let tookSeat = null;       // who the trick on the table goes to
+    const seatSpot = (seat) => {
+      const rel = REL[(+seat - S.seat + 4) % 4];
+      return rel === "me" ? document.getElementById("myhand")
+        : document.getElementById("seat" + rel[0].toUpperCase() + rel.slice(1));
+    };
     function paintTrick(){
       const box = document.getElementById("trick");
       const lbl = document.getElementById("pileTxt");
@@ -555,9 +553,11 @@
       const show = S.trick.length ? S.trick
                  : (S.lastTrick && !trickCleared ? S.lastTrick.cards : []);
       const winner = S.trick.length ? null : (S.lastTrick && !trickCleared ? S.lastTrick.winner : null);
+      if (winner != null) tookSeat = winner;
 
       show.forEach((p, i) => {
         const d = document.createElement("div");
+        d.dataset.seat = p.seat;
         d.className = "trickRow " + (i === 0 ? "led" : "answer") + (winner === p.seat ? " took" : "");
         const card = cardEl(p.card, { small: true });
         if (Joker.isJoker(p.card)) card.title = p.high ? "მაღლა" : "დაბლა";
@@ -612,7 +612,7 @@
         setMsg("სამი კარტი გიჭირავს — დაასახელე კოზირი ან ბეზი");
         Joker.SUITS.forEach((sym, i) =>
           add(sym, () => { socket.emit("jChoose", { trump: i }); Sound.play("tap"); },
-              "suit" + (RED.includes(i) ? " red" : "")));
+              "suit" + (Cards.red(i) ? " red" : "")));
         add("ბეზი", () => { socket.emit("jChoose", { trump: "bez" }); Sound.play("tap"); }, "ghost");
         return;
       }
@@ -635,7 +635,7 @@
         setMsg(pending.high ? "მაღალი — რომელი ფერი?" : "წაიღოს — რომელი ფერი?");
         Joker.SUITS.forEach((sym, i) =>
           add(sym, () => sendJoker({ suit: i, high: pending.high }),
-              "suit" + (RED.includes(i) ? " red" : "")));
+              "suit" + (Cards.red(i) ? " red" : "")));
         add("გაუქმება", cancelJoker, "ghost");
         return;
       }
@@ -709,7 +709,7 @@
       for (let p = 0; p < 4; p++) {
         const tr = document.createElement("tr");
         if (p === st.seat) tr.className = "me";
-        const name = document.createElement("td"); name.textContent = p === st.seat ? "შენ" : nameOfSeat(p);
+        const name = document.createElement("td"); name.textContent = p === st.seat ? "შენ" : nameOfSeat(p); if (p !== st.seat) name.setAttribute("data-raw", "1");
         const bid = document.createElement("td"); bid.textContent = r.bids[p];
         const took = document.createElement("td"); took.textContent = r.took[p];
         const pts = document.createElement("td");
@@ -745,12 +745,12 @@
       const mode = st.pairs ? "2v2 (წყვილებით)" : "თითოეული თავისთვის";
       if (st.code) {
         document.getElementById("waitTitle").textContent = "მაგიდა შექმნილია — " + mode;
-        document.getElementById("waitText").textContent = "გაუზიარე კოდი — " + left + " მოთამაშე კიდევ";
+        document.getElementById("waitText").textContent = left ? "გაუზიარე კოდი — " + left + " მოთამაშე კიდევ" : "";
         const c = document.getElementById("waitCode");
         c.style.display = "block"; c.textContent = st.code;
       } else {
         document.getElementById("waitTitle").textContent = "ველოდებით…";
-        document.getElementById("waitText").textContent = left + " მოთამაშე კიდევ";
+        document.getElementById("waitText").textContent = left ? left + " მოთამაშე კიდევ" : "";
       }
       Pairing.render(document.getElementById("lobbyList"), st, socket);
     }
@@ -871,8 +871,9 @@
       maybeVersus(st, "joker", !!st.hand);
       wireEmotes(st);
       document.getElementById("pauseOverlay").classList.toggle("show", !!st.paused);
+      if (st.paused) pausedAt = Date.now();
       if (st.paused && st.waitingFor && st.waitingFor.length)
-        document.getElementById("pauseText").textContent = "ველოდებით: " + st.waitingFor.join(", ");
+        document.getElementById("pauseText").textContent = "ველოდებით — " + st.waitingFor.join(", ");
       noteTrick(st);
       paintReveal(st);
       if (pending && (!st.myTurn || st.stage !== "play")) pending = null;
@@ -895,7 +896,7 @@
         const tr = document.createElement("tr");
         if (p === S.seat) tr.className = "me";
         const pos = document.createElement("td"); pos.textContent = (i + 1) + ".";
-        const name = document.createElement("td"); name.textContent = p === S.seat ? "შენ" : nameOfSeat(p);
+        const name = document.createElement("td"); name.textContent = p === S.seat ? "შენ" : nameOfSeat(p); if (p !== S.seat) name.setAttribute("data-raw", "1");
         const pts = document.createElement("td");
         pts.className = "pts " + (scores[p] < 0 ? "bad" : "");
         pts.textContent = scores[p];

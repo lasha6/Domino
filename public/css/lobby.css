@@ -74,7 +74,7 @@
 .cur .plus:active{ filter:brightness(.9); }
 
 .store{
-  display:flex; align-items:center; gap:8px; cursor:pointer; border:none;
+  display:flex; align-items:center; gap:8px; cursor:pointer; border:none; white-space:nowrap;
   border-radius:12px; padding:9px 16px;
   font-family:var(--font-ui); font-size:13px; font-weight:700; color:#2a1a00;
   background:linear-gradient(180deg, var(--brass-lit), var(--brass) 55%, var(--brass-dim));
@@ -114,100 +114,114 @@
 }
 .center > *{ pointer-events:auto; }
 
-/* two bone tiles leaning together */
-.tiles{ position:relative; height:84px; width:150px; }
-.tile{
-  position:absolute; left:50%; top:50%; display:flex; flex-direction:column;
-  width:48px; height:78px; padding:3px; border-radius:8px; overflow:hidden;
-  background:linear-gradient(158deg, var(--bone-hi) 0%, var(--bone) 46%, var(--bone-lo) 100%);
-  border:1px solid var(--bone-edge);
-  box-shadow:
-    inset 0 1px 0 rgba(255,255,255,.95),
-    inset 0 -2px 3px rgba(120,105,70,.3),
-    0 8px 18px rgba(0,0,0,.45);
-}
-.tile.a{ transform:translate(-84%,-50%) rotate(-13deg); }
-.tile.b{ transform:translate(-16%,-50%) rotate(11deg); z-index:2; }
-.tile .half{ flex:1; display:grid; place-items:center; }
-/* the groove across the middle, fading out at both edges — same as the tiles
-   on the table */
-.tile::before{
-  content:""; position:absolute; left:3px; right:3px; top:50%; height:2px;
-  transform:translateY(-50%); z-index:2;
-  background:linear-gradient(90deg,transparent,rgba(122,108,74,.6),transparent);
-}
-/* and its brass pin */
-.tile::after{
-  content:""; position:absolute; left:50%; top:50%; width:6px; height:6px;
-  border-radius:50%; transform:translate(-50%,-50%); z-index:3;
-  background:radial-gradient(circle at 36% 32%, var(--brass-lit), var(--brass) 60%, var(--brass-dim));
-  box-shadow:0 0 2px rgba(0,0,0,.5), inset 0 -1px 1px rgba(0,0,0,.35);
-}
-.pips{ display:grid; grid-template-columns:repeat(3,7px); grid-template-rows:repeat(3,7px); gap:4px; }
-.pips i, .pips span{ width:7px; height:7px; }
-.pips i{
-  border-radius:50%;
-  background:radial-gradient(circle at 38% 32%, #4a4a41, var(--pip) 72%);
-  box-shadow:inset 0 1px 1px rgba(0,0,0,.85), 0 1px 0 rgba(255,255,255,.6);
-}
-
 /* The name of the place. Small and above the heading rather than large and
    instead of it: what a player came for is the list of games, and the brand
    only has to be there to be learned. */
-.brand{
-  display:flex; align-items:baseline; justify-content:center; gap:9px;
-  margin:0 0 2px;
-}
+.brand{ display:flex; align-items:baseline; justify-content:center; gap:10px; margin:0; }
 .brand b{
-  font-family:var(--font-display); font-size:19px; font-weight:700;
+  font-family:var(--font-display); font-size:clamp(20px, 5.2vh, 38px); font-weight:700;
   letter-spacing:.5px; color:var(--brass-lit);
-  text-shadow:0 1px 0 var(--brass-dim), 0 3px 10px rgba(0,0,0,.5);
+  text-shadow:0 2px 10px rgba(0,0,0,.5);
 }
-.brand i{
-  font-style:normal; font-size:9.5px; letter-spacing:3px;
-  color:rgba(246,239,221,.45);
+.brand i{ font-style:normal; font-size:clamp(12px, 2.4vh, 16px); color:var(--cream-dim); }
+.pickTitle{ position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+
+/* ---------------- choosing a game ----------------
+   Four doors, as large as the screen allows: the picture says which game it
+   is long before the word does. */
+.games{
+  display:grid; grid-template-columns:repeat(4, minmax(0, 1fr));
+  gap:clamp(9px, 1.5vw, 22px); width:min(1180px, 100%);
+  height:min(62vh, 430px); margin-top:clamp(2px, 1.4vh, 14px);
 }
+.game{
+  position:relative; overflow:hidden; cursor:pointer; min-width:0;
+  display:flex; flex-direction:column; align-items:center; justify-content:flex-end;
+  gap:clamp(2px, .8vh, 7px); padding:0 8px clamp(10px, 2.6vh, 22px); border-radius:20px;
+  font-family:var(--font-ui); color:var(--cream);
+  background:
+    radial-gradient(90% 62% at 50% 34%, rgba(255,236,186,.20), rgba(255,236,186,0) 72%),
+    linear-gradient(180deg, rgba(255,255,255,.07), rgba(0,0,0,.34) 78%);
+  border:1px solid rgba(246,239,221,.13);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.10), 0 14px 30px rgba(0,0,0,.34);
+  transition:transform .28s var(--ease), border-color .2s, box-shadow .28s;
+  animation:rise .5s var(--ease) both;
+}
+.game:nth-child(2){ animation-delay:.05s; } .game:nth-child(3){ animation-delay:.10s; }
+.game:nth-child(4){ animation-delay:.15s; }
+/* the lamp passing over it */
+.game::after{
+  content:""; position:absolute; inset:0; pointer-events:none;
+  background:linear-gradient(105deg, transparent 42%, rgba(255,255,255,.13) 50%, transparent 58%);
+  transform:translateX(-100%);
+}
+.gMark{ position:relative; flex:1 1 0; min-height:0; width:112%; transform:scale(1); transition:transform .4s var(--ease); }
+.gName{ font-size:clamp(17px, 4.4vh, 29px); line-height:1.1; font-weight:700; font-family:var(--font-display); }
+.gSub{ font-size:clamp(11px, 2vh, 14px); line-height:1.25; color:var(--cream-dim); }
+@media (hover:hover){
+  .game:hover{ transform:translateY(-6px); border-color:var(--brass); box-shadow:inset 0 1px 0 rgba(255,255,255,.14), 0 22px 40px rgba(0,0,0,.45); }
+  .game:hover .gMark{ transform:scale(1.06); }
+  .game:hover::after{ transform:translateX(100%); transition:transform .7s ease; }
+}
+.game:active{ transform:scale(.975); transition-duration:.08s; }
+
+/* ---------------- one game ----------------
+   The screen is wide and short, so the picture stands beside the buttons and
+   not above them. The order of the buttons is the same in every game. */
+.gameView{
+  display:grid; align-content:center; justify-content:center; justify-items:start;
+  grid-template-columns:minmax(0, 46%) minmax(260px, 420px);
+  grid-template-rows:1fr auto auto auto auto 1fr;
+  column-gap:clamp(20px, 4vw, 70px); row-gap:0;
+}
+.gameView > *{ grid-column:2; }
+.gameView > .hero{ grid-column:1; grid-row:1 / -1; justify-self:stretch; align-self:center; height:min(78vh, 470px); }
+.gameView > .logo-title{ grid-row:2; }
+.gameView > .logo-sub{ grid-row:3; }
+.gameView > .play{ grid-row:4; }
+.gameView > .modes{ grid-row:5; }
+.gameView > .hero{ animation:heroIn .55s var(--ease) both; }
+.gameView > .logo-title, .gameView > .logo-sub, .gameView > .play, .gameView > .modes{ animation:rise .45s var(--ease) both; }
+.gameView > .play{ animation-delay:.06s; } .gameView > .modes{ animation-delay:.12s; }
+
+/* js/gamemark.js: one picture, in the card (.gMark) and beside the heading
+   (.hero). It fills whichever it is in, so there is no size to keep in step. */
+.gameArt{ width:100%; height:100%; background:center / contain no-repeat; }
 
 .logo-title{
-  margin:0; font-family:var(--font-display); font-size:44px; font-weight:700;
-  letter-spacing:1px; color:var(--brass-lit);
-  text-shadow:0 2px 0 var(--brass-dim), 0 4px 2px rgba(0,0,0,.35), 0 12px 30px rgba(0,0,0,.55);
+  margin:0; font-family:var(--font-display); font-size:clamp(34px, 11vh, 74px); font-weight:700;
+  line-height:1.05; color:var(--cream); text-shadow:0 3px 16px rgba(0,0,0,.45);
 }
 .logo-sub{
-  margin:-4px 0 0; font-size:10px; letter-spacing:6px; text-transform:uppercase;
-  color:rgba(246,239,221,.55);
+  display:flex; align-items:center; gap:8px; margin:clamp(2px, .8vh, 8px) 0 clamp(12px, 3.6vh, 30px);
+  font-size:clamp(13px, 2.3vh, 16px); color:var(--cream-dim);
 }
+.logo-sub::before{ content:""; width:8px; height:8px; border-radius:50%; background:var(--good); box-shadow:0 0 0 4px rgba(74,208,125,.18); }
 
-/* sit down */
-.play{
-  display:flex; align-items:center; gap:12px; cursor:pointer; border:none;
-  padding:14px 44px; border-radius:16px;
-  font-family:var(--font-ui); font-size:19px; font-weight:700; color:#04240f;
-  background:linear-gradient(180deg,#8bf0b1,var(--good) 55%,#2b8f56);
-  box-shadow:
-    inset 0 1px 0 rgba(255,255,255,.55),
-    0 6px 0 #1d6c3f,
-    0 12px 26px rgba(0,0,0,.45);
-  transition:transform .07s, box-shadow .07s;
-}
-.play:active{
-  transform:translateY(4px);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.5), 0 2px 0 #1d6c3f, 0 6px 14px rgba(0,0,0,.4);
-}
-.play .arrow{ font-size:15px; }
+.play{ width:100%; }
+.modes{ display:grid; grid-template-columns:1fr 1fr; gap:10px; width:100%; margin-top:clamp(9px, 1.8vh, 14px); }
 
-.modes{ display:flex; gap:10px; }
-.mode{
-  display:flex; align-items:center; gap:7px; cursor:pointer;
-  padding:9px 17px; border-radius:12px;
-  font-family:var(--font-ui); font-size:13px; font-weight:600; color:var(--cream);
-  background:linear-gradient(180deg, rgba(6,34,19,.8), rgba(3,20,11,.9));
-  border:1px solid rgba(242,205,126,.22);
-  box-shadow:inset 0 1px 0 rgba(242,205,126,.10), 0 3px 8px rgba(0,0,0,.35);
-  transition:border-color .15s, transform .06s;
+/* the way back to the list, clear of the bar above */
+.gameView > .backGame{ position:absolute; grid-area:1 / 1 / -1 / -1; left:0; top:8px; z-index:2; }
+
+/* the ნარდი room picker draws its own dice and draughtsmen */
+.gArt{ height:52px; display:flex; align-items:center; justify-content:center; gap:4px; font-size:30px; }
+.gNardi{ gap:6px; }
+.gNardi i{
+  width:42px; height:42px; margin:0 -7px;      /* the picture has air round the die */
+  background:var(--diceImg) 100% 80% / 1800% 600% no-repeat;
+  filter:drop-shadow(0 3px 2px rgba(0,0,0,.45));
 }
-.mode:hover{ border-color:var(--brass); }
-.mode:active{ transform:translateY(1px); }
+.gNardi i:first-child{ transform:rotate(-10deg); }
+.gNardi i:last-child{ transform:rotate(10deg); background-position:100% 40%; }
+.gDamka{ gap:5px; }
+.gDamka i{
+  width:26px; height:28px;
+  background:url(../art/chk-w.webp) center / 100% 100% no-repeat;
+  filter:drop-shadow(0 3px 2px rgba(0,0,0,.45));
+}
+.gDamka i:last-child{ background-image:url(../art/chk-b.webp); }
+@media (max-height:420px){ .gArt{ height:40px; font-size:24px; } }
 
 /* ---------------- bottom bar (hidden for now) ---------------- */
 .nav{
@@ -239,196 +253,6 @@
 .dot{ width:7px; height:7px; border-radius:50%; background:var(--good);
   box-shadow:0 0 6px rgba(74,208,125,.7); }
 .dot.off{ background:var(--bad); box-shadow:0 0 6px rgba(226,104,90,.6); }
-
-/* ---------------- choosing a game ---------------- */
-.games{ display:flex; gap:14px; justify-content:center; align-items:stretch; margin-top:14px; flex-wrap:wrap; }
-.game{
-  cursor:pointer; width:150px; padding:16px 12px 14px; border-radius:18px;
-  display:flex; flex-direction:column; align-items:center; gap:5px;
-  font-family:var(--font-ui); color:var(--cream);
-  background:linear-gradient(180deg, rgba(6,34,19,.85), rgba(3,20,11,.92));
-  border:1px solid rgba(242,205,126,.22);
-  box-shadow:inset 0 1px 0 rgba(242,205,126,.14), 0 6px 18px rgba(0,0,0,.45);
-  transition:transform .1s, border-color .15s, box-shadow .15s;
-}
-.game:hover{ transform:translateY(-3px); border-color:var(--brass); }
-.game:active{ transform:translateY(0); }
-.game.locked{ opacity:.55; }
-/* the board that is chosen in the ნარდი room */
-.game.on{ border-color:var(--brass); background:rgba(242,205,126,.13);
-  box-shadow:0 0 0 1px rgba(242,205,126,.35); }
-.game.locked:hover{ transform:none; border-color:rgba(242,205,126,.22); }
-.gName{ font-size:17px; font-weight:700; font-family:var(--font-display); }
-.gSub{ font-size:11px; color:var(--cream-dim); }
-
-.gArt{ height:52px; display:flex; align-items:center; justify-content:center; gap:4px; font-size:30px; }
-/* The card that chooses a game shows the very same mark as the game's own
-   heading, made small. Taken out of the flow and scaled about its middle, so
-   the mark keeps the 150×84 it is drawn in while the card reserves only the
-   52px it shows. (.gArt above is a different thing and still in use: the
-   ნარდი room picker draws its own dice and draughtsmen with it.) */
-.gMark{ position:relative; height:52px; transform:scale(.56); }
-/* centred by margin rather than by translate, so nothing here writes a
-   transform onto the mark — see the short-screen rules further down, which
-   set one on .gameArt and used to land on this copy as well: the marks came
-   out at four fifths of full size, un-centred, spilling over the card and
-   its words. That is the whole reason .hero exists. */
-.gMark > *{ position:absolute; left:50%; top:50%; margin:-42px 0 0 -75px; }
-/* ნარდი: a thrown pair of dice, the way they land on the felt — one leaning
-   left, one right, five pips and three. დამკა keeps its own icon below: two
-   draughtsmen, one dark one light, the way a board looks from across the
-   table. The pips are painted rather than drawn as extra elements, the same
-   trick the ivory-inlaid board uses. */
-.gNardi{ gap:6px; }
-.gNardi i{
-  position:relative; width:20px; height:20px; border-radius:5px;
-  background:linear-gradient(160deg, var(--bone-hi), var(--bone) 55%, var(--bone-lo));
-  border:1px solid var(--bone-edge);
-  box-shadow:0 2px 3px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.5);
-}
-.gNardi i:first-child{ transform:rotate(-10deg); }
-.gNardi i:last-child{ transform:rotate(10deg); }
-.gNardi i::before{
-  content:""; position:absolute; inset:3px;
-  /* --pip is the shop's own token — the same one that turns a domino's pips
-     light on a dark tile skin. Reusing it here rather than a fixed dark colour
-     was missed the first time, and on a dark skin the dice went blind: dark
-     dots on a dark face. --dot is a local name so this does not shadow it. */
-  --dot:radial-gradient(circle, var(--pip, #2a1c10) 32%, rgba(0,0,0,0) 34%);
-}
-/* five pips, one in each corner and one in the middle */
-.gNardi i:first-child::before{
-  background:
-    var(--dot) 18% 18% / 30% 30% no-repeat,
-    var(--dot) 82% 18% / 30% 30% no-repeat,
-    var(--dot) 50% 50% / 30% 30% no-repeat,
-    var(--dot) 18% 82% / 30% 30% no-repeat,
-    var(--dot) 82% 82% / 30% 30% no-repeat;
-}
-/* three pips, on the diagonal */
-.gNardi i:last-child::before{
-  background:
-    var(--dot) 18% 18% / 30% 30% no-repeat,
-    var(--dot) 50% 50% / 30% 30% no-repeat,
-    var(--dot) 82% 82% / 30% 30% no-repeat;
-}
-.gDamka{ gap:5px; }
-.gDamka i{ width:22px; height:22px; border-radius:50%;
-  background:radial-gradient(circle at 34% 28%, var(--bone-hi), var(--bone-lo));
-  border:1px solid var(--bone-edge);
-  box-shadow:0 2px 3px rgba(0,0,0,.4), inset 0 2px 0 rgba(255,255,255,.3); }
-.gDamka i:last-child{ background:radial-gradient(circle at 34% 28%, #4a4038, #17120f);
-  border-color:#0a0806; }
-
-/* Sits inside its own view rather than floating over the bar above it — it
-   used to overlap the profile chip, which is not somewhere a stray tap should
-   be able to land. */
-.backGame{
-  position:absolute; left:0; top:6px; cursor:pointer;   /* clear of the bar above */
-  padding:7px 13px; border-radius:10px;
-  font:600 12px/1 var(--font-ui); color:var(--cream-dim);
-  background:rgba(3,20,11,.55); border:1px solid var(--line);
-}
-.backGame:hover{ color:var(--cream); border-color:var(--brass-dim); }
-.gameView{ position:relative; }
-
-/* ---------------- the mark above each game's name ----------------
-   დომინო had tiles drawn out of divs; ბურა and ჯოკერი had four bare suit
-   glyphs floating in a row, and ნარდი had nothing at all — you arrived at a
-   heading with empty space over it. These three are built to rhyme with the
-   tiles: same fan, same light, same shadow, so the four screens read as one
-   family rather than four attempts.
-
-   All of it is elements and CSS. Nothing is fetched — the app has to work
-   with no network once installed — and the card faces are painted with the
-   same --bone-* the table uses, so a player who buys a set sees it here
-   too. */
-.gameArt{ position:relative; height:84px; width:150px; }
-
-/* a playing card, small: the same face as the ones on the table */
-.mcard{
-  position:absolute; left:50%; top:50%;
-  width:52px; height:76px; border-radius:7px;
-  background:linear-gradient(158deg, var(--bone-hi) 0%, var(--bone) 46%, var(--bone-lo) 100%);
-  border:1px solid var(--bone-edge);
-  box-shadow:
-    inset 0 1px 0 rgba(255,255,255,.92),
-    inset 0 -2px 3px rgba(120,105,70,.28),
-    0 8px 18px rgba(0,0,0,.45);
-}
-.mcard .big{
-  position:absolute; left:50%; top:54%; transform:translate(-50%,-50%);
-  font-size:29px; line-height:1; opacity:.92;
-}
-.mcard .cnr{ position:absolute; left:5px; top:3px; font:700 13px/1 var(--font-ui); }
-.mcard.red{ color:#b3202b; }
-.mcard.black{ color:#1b1b22; }
-
-/* ბურა: two of them, the way the dominoes lie */
-.fan2 .mcard.back{ transform:translate(-84%,-50%) rotate(-13deg); }
-.fan2 .mcard.fore{ transform:translate(-16%,-50%) rotate(11deg); z-index:2; }
-
-/* ჯოკერი: three, and the one in front is the reason the game has a name */
-.fan3 .mcard.back{ transform:translate(-120%,-48%) rotate(-21deg); }
-.fan3 .mcard.fore{ transform:translate(20%,-48%) rotate(21deg); z-index:2; }
-.fan3 .mcard.jok{ transform:translate(-50%,-54%); z-index:3; }
-.mcard.jok{ color:#1f3f8f; }
-.mcard.jok .cnr{ font-size:10px; letter-spacing:0; }
-.mcard.jok .jkArt{
-  position:absolute; left:50%; top:56%; transform:translate(-50%,-50%);
-  width:40px; height:53px;
-}
-
-/* ნარდი: a slice of its own board, with the two dice that are always on it.
-   Ivory and ebony rather than anything brighter — those are the points on
-   the real board (css/board.css), and two hex values weigh less here than
-   pulling that whole file into the lobby for them. */
-.gameArt.nard{ --pt-light:#e6d9bd; --pt-dark:#17171a; }
-.nard .pts{
-  position:absolute; left:50%; bottom:3px; transform:translateX(-50%);
-  display:flex; gap:3px;
-}
-.nard .pts i{
-  width:15px; height:64px;
-  clip-path:polygon(50% 0, 100% 100%, 0 100%);
-  /* no opacity on a point: it turns ivory into grey, the same way it
-     flattens a die (see board.css) */
-  background:linear-gradient(180deg, var(--pt-light), #c7b795);
-}
-.nard .pts i:nth-child(even){
-  background:linear-gradient(180deg, #2c2c31, var(--pt-dark));
-  opacity:1;
-}
-.nard .die{
-  position:absolute; top:6px; width:34px; height:34px; border-radius:8px;
-  background:linear-gradient(155deg, var(--bone-hi) 0%, var(--bone) 48%, var(--bone-lo) 100%);
-  border:1px solid var(--bone-edge);
-  /* No filter and no opacity on a die, ever — both flatten it (see board.css) */
-  box-shadow:
-    inset 0 1px 0 rgba(255,255,255,.95),
-    inset 0 -3px 4px rgba(120,105,70,.32),
-    0 7px 15px rgba(0,0,0,.5);
-  display:grid; place-items:center;
-}
-.nard .die.a{ left:12px; top:12px; transform:rotate(-9deg); }
-.nard .die.b{ right:12px; top:4px; transform:rotate(8deg); z-index:2; }
-.nard .dp{ display:grid; grid-template-columns:repeat(3,5px); grid-template-rows:repeat(3,5px); gap:3px; }
-.nard .dp i, .nard .dp b{ width:5px; height:5px; }
-.nard .dp i{
-  border-radius:50%;
-  background:radial-gradient(circle at 38% 32%, #4a4a41, var(--pip) 72%);
-  box-shadow:inset 0 1px 1px rgba(0,0,0,.85), 0 1px 0 rgba(255,255,255,.55);
-}
-
-@media (max-height:420px){
-  .games{ gap:10px; margin-top:8px; }
-  .game{ width:126px; padding:11px 10px 10px; }
-  .gArt{ height:40px; font-size:24px; }
-  .gName{ font-size:15px; }
-  /* the height follows the scale (84 × .82), so the cards inside stay
-     inside the room reserved for them rather than over the heading */
-  .hero > .gameArt, .hero > .tiles{ height:69px; transform:scale(.82); }
-}
 
 /* the toast itself now lives in base.css — the table screen shows one too */
 
@@ -614,27 +438,6 @@
 .suitIco i:nth-child(1){ color:var(--cream); }
 .suitIco i:nth-child(2), .suitIco i:nth-child(3){ color:#e2685a; }
 
-/* On the shortest landscape screens the domino hero — two big tiles and a
-   44px title — pushed its own buttons off the bottom. Everything scales back
-   so the whole view still fits without scrolling. */
-@media (max-height:360px){
-  .center{ gap:7px; }
-  /* დომინო is drawn smaller here rather than scaled — its pips stay
-     crisp that way — so the scale from the taller breakpoint is undone */
-  .hero > .tiles{ height:56px; width:104px; transform:none; }
-  .hero .tile{ width:34px; height:54px; border-radius:6px; }
-  .hero .pips{ grid-template-columns:repeat(3,5px); grid-template-rows:repeat(3,5px); gap:2.5px; }
-  .hero .pips i, .pips span{ width:5px; height:5px; }
-  .hero .tile::after{ width:4px; height:4px; }
-  .logo-title{ font-size:31px; }
-  .logo-sub{ font-size:10px; letter-spacing:4px; }
-  .play{ padding:10px 32px; font-size:16px; }
-  .modes{ gap:8px; }
-  .mode{ padding:8px 14px; font-size:12px; }
-  .hero > .gameArt{ height:62px; transform:scale(.74); }
-  .backGame{ padding:7px 11px; font-size:11px; }   /* still a fingertip */
-}
-
 /* ---- the chair still being held ----
    Shown on the front page when the server says a table is still waiting for
    this player. Nothing else on the page matters as much while it is there. */
@@ -735,3 +538,11 @@
 .brow .bwins{ display:flex; flex-direction:column; align-items:flex-end; line-height:1.05; }
 .brow .bwins b{ font:700 13px/1 var(--font-ui); color:var(--brass-lit); }
 .brow .bwins i{ font-style:normal; font-size:9.5px; color:var(--cream-dim); }
+
+/* ---------------- the narrowest phones ----------------
+   Seven things in one bar: each gives up a little, and none leaves the screen. */
+@media (max-width:700px){
+  .store{ padding:8px 10px; font-size:12px; gap:5px; }
+  .playercard{ padding-right:10px; gap:8px; }
+  .playercard .xp{ width:48px; }
+}

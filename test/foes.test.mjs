@@ -165,7 +165,7 @@ test("face down is wood, not the colour of the cloth", () => {
   const at = css.indexOf(".domino.back{");
   assert.notEqual(at, -1, "there is no back");
   const body = css.slice(at, css.indexOf("}", at));
-  assert.match(body, /var\(--wood/, "the back is not made of wood");
+  assert.match(body, /url\(\.\.\/art\/tile-back\.webp\)/, "the back is not the walnut one");
   assert.doesNotMatch(body, /#1d6b41|#0a3c22|#062a17/, "the back is stained baize again");
 });
 

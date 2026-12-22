@@ -19,9 +19,11 @@
   <link rel="stylesheet" href="css/base.css" />
   <link rel="stylesheet" href="css/table.css" />
   <link rel="stylesheet" href="css/cards.css" />
+  <link rel="stylesheet" href="css/ui.css" />
   <script src="js/progress.js"></script>
   <script src="js/theme.js"></script>
   <script src="js/i18n.js"></script>
+  <script src="js/ui.js"></script>
   <script src="js/viewport.js"></script>
   <script src="js/fullscreen.js"></script>
 </head>
@@ -30,7 +32,7 @@
     <div class="top">
       <div class="barEnd">
       <button class="back" onclick="location.href='index.html'">←</button>
-      <button class="histBtn" id="histBtn" onclick="toggleHist()">📋 ისტორია <span class="chev">▾</span></button>
+      <button class="histBtn" id="histBtn" onclick="toggleHist()">📋 <span class="lbl">ისტორია</span> <span class="chev">▾</span></button>
       <div class="jkScores" id="scores"></div></div>
       <div class="info">
         <span class="stat"><span class="k">სეტი</span><b id="setNo">1</b></span>
@@ -41,7 +43,7 @@
       </div>
       <div class="barEnd right">
       <button class="back sndBtn" id="sndBtn" onclick="toggleSound()" title="ხმა">🔊</button>
-      <button class="newgame" onclick="startMatch()">ახალი თამაში</button></div>
+      <button class="newgame" onclick="startMatch()" title="ახალი თამაში">🔄 <span class="lbl">ახალი თამაში</span></button></div>
     </div>
 
     <div class="statusrow">
@@ -101,9 +103,10 @@
     <p>თამაში თარაზულ (landscape) რეჟიმში ითამაშება.</p>
   </div>
 
-  <script src="js/jester.js"></script>
   <script src="js/foes.js"></script>
   <script src="js/joker.js"></script>
+  <script src="js/motion.js"></script>
+  <script src="js/cards.js"></script>
   <script src="js/sound.js"></script>
   <script src="js/haptic.js"></script>
   <script src="js/turnring.js"></script>
@@ -138,50 +141,9 @@
     }
     function setMsg(m){ document.getElementById("msg").textContent = m || ""; }
 
-    /* ---------------- drawing a card ----------------
-       The joker has no suit to print, so it gets the face the card is named
-       after: a laughing jester in a three-pointed cap with a bell on each
-       outer point. The shape is the plainest of the classic ones, because this
-       card gets dealt at 36px on a narrow table and the detailed jesters are
-       lovely at full size and mush at that one.
-
-       The cap is red and BLUE, not red and black. Black and red are the two
-       suit colours in this deck, and at 36px a joker in them reads as "some red
-       card". No suit is blue, so it cannot be mistaken for one.
-
-       Drawn rather than fetched, like every other card here, so it stays sharp
-       at any size and the app carries no picture files. Every curve in it was
-       rendered and looked at rather than guessed. */
-    const JESTER = Jester.svg();     // the same face the lobby shows
-
-    const RED = [1, 2];                       // hearts and diamonds
-    function cardEl(card, opts){
-      const o = opts || {};
-      const d = document.createElement("div");
-      if (Joker.isJoker(card)) {
-        d.className = "card jokerCard" + (o.small ? " small" : "") + (o.dim ? " dim" : "");
-        d.innerHTML = '<span class="rank">ჯოკ</span>' + JESTER;
-        return d;
-      }
-      d.className = "card " + (RED.includes(card[0]) ? "red" : "black")
-                  + (o.small ? " small" : "") + (o.dim ? " dim" : "");
-      const suit = Joker.SUITS[card[0]];
-      d.innerHTML = '<span class="rank">' + Joker.RANKS[card[1]] + '</span>'
-                  + '<span class="pip">' + suit + '</span>'
-                  + '<span class="big">' + suit + '</span>';
-      return d;
-    }
-    function backEl(small){
-      const d = document.createElement("div");
-      d.className = "card back" + (small ? " small" : "");
-      return d;
-    }
-    function suitEl(suit, small){
-      const d = document.createElement("div");
-      d.className = "card suitOnly " + (RED.includes(suit) ? "red" : "black") + (small ? " small" : "");
-      d.innerHTML = '<span class="pip">' + Joker.SUITS[suit] + '</span>';
-      return d;
-    }
+    /* ---------------- the cards ---------------- */
+    const { cardEl, suitEl, backEl } = Cards.deck(Joker);     // js/cards.js, for every table
+    if (window.Sound) Sound.use("card");
 
     /* ---------------- how big everything is drawn ----------------
        Measured from the screen rather than fixed, and measured again whenever
@@ -221,11 +183,12 @@
          that has not been made shorter centres the cross straight through the
          words. A chip stands taller than the words it sits beside, so the room
          kept is the room a chip needs. */
-      const padBottom = 44;
+      const padBottom = tableH < 230 ? 32 : 44;
       bt.style.paddingBottom = padBottom + "px";
 
       const r = bt.getBoundingClientRect();
-      const availH = tableH - padTop - padBottom - 4;         // 18 for the label at the foot
+      const rim = bt.offsetHeight - bt.clientHeight;      // the rail is part of the box
+      const availH = tableH - rim - padTop - padBottom - 4;
       // the two side seats keep the edges; the cross gets between them
       const side = Math.min(150, Math.max(70, r.width * 0.18));
       const availW = Math.max(90, r.width - side * 2);
@@ -441,6 +404,13 @@
       paintBar();
       if (histOpen) paintHist();
       placeChips();
+      /* and what changed since the last drawing is carried there, not swapped */
+      Cards.carry("joker", {
+        hand: document.getElementById("myhand"), trick: document.getElementById("trick"), trump: document.getElementById("trumpBox"),
+        pack: document.getElementById("btable"),
+        whose: (el) => seatSpot(el.closest(".trickRow").dataset.seat),
+        winner: () => seatSpot(tookSeat),
+      });
     }
 
     /* Only your own total goes up here. The other three carry theirs at their
@@ -453,7 +423,7 @@
       const d = document.createElement("div");
       d.className = "who me" + (g.turn === ME && g.phase !== "handOver" ? " turn" : "");
       const nm = document.createElement("span");
-      nm.textContent = TEAMS ? NAMES[ME] + " + " + NAMES[(ME + 2) % 4] : NAMES[ME];
+      nm.textContent = TEAMS ? "ჩვენ" : NAMES[ME];
       const sc = document.createElement("b");
       sc.textContent = TEAMS ? Joker.teamScores(g)[Joker.teamOf(g, ME)] : g.scores[ME];
       d.appendChild(nm); d.appendChild(sc);
@@ -527,6 +497,12 @@
        has to be told whose card is whose.
 
        Later cards sit on top of earlier ones, the way they land on a table. */
+    let tookSeat = null;       // who the trick on the table goes to
+    const seatSpot = (seat) => {
+      const rel = REL[(+seat - ME + 4) % 4];
+      return rel === "me" ? document.getElementById("myhand")
+        : document.getElementById("seat" + rel[0].toUpperCase() + rel.slice(1));
+    };
     function paintTrick(){
       const box = document.getElementById("trick");
       const lbl = document.getElementById("pileTxt");
@@ -534,9 +510,11 @@
       const show = g.trick.length ? g.trick
                  : (g.lastTrick && !trickCleared ? g.lastTrick.cards : []);
       const winner = g.trick.length ? null : (g.lastTrick && !trickCleared ? g.lastTrick.winner : null);
+      if (winner != null) tookSeat = winner;
 
       show.forEach((p, i) => {
         const d = document.createElement("div");
+        d.dataset.seat = p.seat;
         d.className = "trickRow " + (i === 0 ? "led" : "answer") + (winner === p.seat ? " took" : "");
         const card = cardEl(p.card, { small: true });
         if (Joker.isJoker(p.card)) card.title = p.high ? "მაღლა" : "დაბლა";
@@ -594,7 +572,7 @@
 
       if (g.phase === "choose" && g.turn === ME) {
         setMsg("სამი კარტი გიჭირავს — დაასახელე კოზირი ან ბეზი");
-        Joker.SUITS.forEach((sym, i) => add(sym, () => chooseTrump(i), "suit" + (RED.includes(i) ? " red" : "")));
+        Joker.SUITS.forEach((sym, i) => add(sym, () => chooseTrump(i), "suit" + (Cards.red(i) ? " red" : "")));
         add("ბეზი", () => chooseTrump(Joker.NOTRUMP), "ghost");
         return;
       }
@@ -620,7 +598,7 @@
         setMsg(pending.high ? "მაღალი — რომელი ფერი?" : "წაიღოს — რომელი ფერი?");
         Joker.SUITS.forEach((sym, i) =>
           add(sym, () => finishJoker({ suit: i, high: pending.high }),
-              "suit" + (RED.includes(i) ? " red" : "")));
+              "suit" + (Cards.red(i) ? " red" : "")));
         add("გაუქმება", cancelJoker, "ghost");
         return;
       }
@@ -780,6 +758,7 @@
         document.getElementById("handOverlay").classList.remove("show");
         Joker.nextHand(g);
         trickCleared = true;
+        Motion.forget("joker"); Sound.play("shuffle");
         render();
         setTimeout(step, PACE.betweenHands);
       };

@@ -145,7 +145,11 @@ for (const { game, size, ends, extra } of GAMES) {
         () => cs.some((c) => (c.last.roster || []).some((p) => p.bot)), 40000),
         `${game}: no seat was ever taken over`);
       await wait(500);
-      assert.ok(cs.every((c) => !c.over),
+      // the one it happened to is told; whoever is still playing is not
+      const told = cs.filter((c) => c.over);
+      assert.ok(told.every((c) => c.over.reason === "time" && !c.over.youWon),
+        `${game}: somebody was told the wrong thing about why it ended`);
+      assert.ok(told.length < cs.length,
         `${game}: one player running out ended everybody's match`);
     }
   });
@@ -178,7 +182,9 @@ test("a player who does move is charged only for the seconds they used", () => {
   for (const h of ["nMove", "dMove", "nRoll", "bLead", "bAnswer", "jPlay", "jBid"]) {
     const i = src.indexOf(`on("${h}"`);
     assert.notEqual(i, -1, "no handler for " + h);
-    assert.match(src.slice(i, i + 300), /acted\(roomOf\(socket\)\)/,
+    const body = src.slice(i, src.indexOf("\n  });", i));
+    // paid for once the move is taken, and not for having been sent
+    assert.match(body, /acted\(room\)|buraPutDown\(/,
       h + " never pays for the overtime it used");
   }
 });
@@ -239,7 +245,7 @@ test("every screen shows the bank, and 1v1 is not left out", () => {
   for (const f of ["buraonline.html", "jokeronline.html"]) {
     const html = seen(f);
     assert.match(html, /function clockWords\(who\)/, f + " has no clock words");
-    assert.match(html, /pill\.textContent = clockWords\(/,
+    assert.match(html, /TurnRing\.pill\(pill, \.\.\.clockWords\(/,
       f + ": the pill never reads the bank, so 1v1 shows nothing");
     assert.match(html, /r\.bank != null && r\.bank < full/,
       f + ": the seat boxes never show a bank");

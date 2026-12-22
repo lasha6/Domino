@@ -100,10 +100,12 @@
   border:1px solid var(--line); display:flex; flex-direction:column; gap:6px; align-items:center; }
 .shopItem.on{ border-color:var(--brass); background:rgba(242,205,126,.12); }
 .shopItem b{ font:600 11.5px/1.25 var(--font-ui); color:var(--cream); text-align:center; }
-.swatch{ width:100%; height:46px; border-radius:9px; border:1px solid var(--line);
-  display:grid; place-items:center; }
-.swatch i{ width:20px; height:34px; border-radius:4px; border:1px solid;
-  display:grid; place-items:center; font:700 11px/1 var(--font-ui); font-style:normal; }
+.swatch{ position:relative; width:100%; height:62px; border-radius:9px;
+  display:flex; align-items:center; justify-content:center; gap:0; }
+.swatch .rim{ position:absolute; inset:0; background:0 0 / 100% 100% no-repeat; }
+.swatch .sTile{ position:relative; width:56px; height:30px; background:0 0 / 100% 100% no-repeat; filter:drop-shadow(0 3px 2px rgba(0,0,0,.45)); }
+.swatch .sTile b{ position:absolute; width:6px; height:6px; margin:-3px 0 0 -3px; background:0 0 / 100% 100% no-repeat; }
+.swatch .sDie{ width:50px; height:50px; margin-left:-2px; background:100% 80% / 1800% 600% no-repeat; filter:drop-shadow(0 3px 2px rgba(0,0,0,.45)); }
 .shopBuy{ width:100%; cursor:pointer; padding:7px 6px; border-radius:9px;
   font:700 11.5px/1 var(--font-ui); color:var(--ink);
   background:linear-gradient(180deg,var(--brass-lit),var(--brass)); border:1px solid var(--brass-dim); }
@@ -205,12 +207,11 @@ body{
                     var(--baize-mid) 58%, var(--baize-deep) 84%, var(--baize-edge) 100%),
     var(--baize-deep);
 }
-/* felt grain — a self-contained noise tile, no external asset */
+/* The nap of the cloth: short fibres as light and shade only, so whatever
+   colour the player bought is still the colour of the table. */
 body::before{
   content:""; position:fixed; inset:0; pointer-events:none; z-index:0;
-  opacity:.22; mix-blend-mode:overlay;
-  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
-  background-size:140px 140px;
+  background:url(../art/felt.webp) 0 0 / 200px 200px;
 }
 /* corners fall away into shadow */
 body::after{
@@ -329,14 +330,6 @@ body::after{
   .profAchList{ max-height:min(160px,34vh); }
 }
 
-/* The way out of a dialog is the one control that must always be reachable, so
-   it sticks to the bottom of the modal and the content scrolls under it. */
-.roomModal .roomClose{
-  position:sticky; bottom:-1px; z-index:3;
-  margin-left:auto; margin-right:auto;
-  background:linear-gradient(180deg, rgba(6,34,19,.92), rgba(3,20,11,.98));
-  backdrop-filter:blur(2px);
-}
 
 /* =====================================================================
    The versus card — how a real match is announced.
@@ -641,6 +634,15 @@ body::after{
 /* an avatar is round, a plate is not: the ring follows whichever it is on */
 .seatPlate.onTurn::after{ inset:-3px; border-radius:999px; }
 .vsFace.onTurn::after, .avatar.onTurn::after{ border-radius:50%; }
+/* A box at a card table is neither. Cut out in a circle, the ring round one came
+   out as a gold square with an oval hole in it, over the player's own name; here
+   the middle that is taken out is the box itself. */
+.seatBox.onTurn::after{
+  inset:-6px; border-radius:13px; padding:2.5px;
+  -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;
+  mask:linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
 
 .onTurn.ticking::after{
   animation:turnDrain var(--tSec, 25s) linear var(--tFrom, 0s) forwards;
@@ -768,3 +770,15 @@ body::after{
 .hintBubble.below::after{ bottom:auto; top:-5px; transform:rotate(225deg); }
 .hintBubble.loose::after{ display:none; }
 @media (prefers-reduced-motion:reduce){ .hintBubble{ transition:none; } }
+
+/* =====================================================================
+   Pieces in the air (js/motion.js). Above every table and every window a
+   piece can come out of, and never in the way of a finger.
+   ===================================================================== */
+#air{ position:fixed; inset:0; z-index:58; pointer-events:none; overflow:hidden; }
+/* a result window covers the table, and what was still in the air over it */
+body:has(.overlay.show) #air{ z-index:19; }
+body:has(.overlay.show) .hintLayer{ display:none; }
+.inAir{ position:absolute; will-change:transform; }
+.inAir > .airBack{ position:absolute; inset:0; z-index:2; }
+.inAir > .airBack > *{ position:absolute; inset:0; width:100%; height:100%; margin:0; }

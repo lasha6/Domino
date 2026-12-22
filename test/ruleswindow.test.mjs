@@ -121,8 +121,8 @@ test("the two rules that are easiest to confuse are both written down", () => {
      it, and each says which way round it is. */
   const b = textNodes(paneOf("Bura")).join(" ");
   const j = textNodes(paneOf("Joker")).join(" ");
-  assert.ok(/ათიანი ჯოტზე მაღლა/.test(b), "ბურა: the ten is above the jack");
-  assert.ok(/ათიანი ჯოტზე დაბლა/.test(j), "ჯოკერი: the ten is below the jack");
+  assert.ok(/ათიანი ვალეტზე მაღლა/.test(b), "ბურა: the ten is above the jack");
+  assert.ok(/ათიანი ვალეტზე დაბლა/.test(j), "ჯოკერი: the ten is below the jack");
 });
 
 test("every sentence in the window can be read in English", () => {

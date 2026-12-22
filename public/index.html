@@ -25,8 +25,10 @@
   <link rel="stylesheet" href="css/base.css" />
   <link rel="stylesheet" href="css/lobby.css" />
   <link rel="stylesheet" href="css/cards.css" />
+  <link rel="stylesheet" href="css/ui.css" />
   <script src="js/leaving.js"></script>
   <script src="js/i18n.js"></script>
+  <script src="js/ui.js"></script>
   <script src="js/viewport.js"></script>
   <script src="js/fullscreen.js"></script>
 </head>
@@ -46,7 +48,7 @@
       <div class="cur">🪙 <span id="coinLabel">0</span><button class="plus" onclick="openFree()">+</button></div>
       <div class="cur">💎 <span id="gemLabel">0</span><button class="plus" onclick="openShop()">+</button></div>
       <button class="iconbtn cup" onclick="openBoard()" title="რეიტინგი">🏆</button>
-      <button class="store" onclick="openShop()">🛒 მაღაზია</button>
+      <button class="store" onclick="openShop()" title="მაღაზია">🛒 <span class="lbl">მაღაზია</span></button>
     </div>
 
     <!-- ============ BOARD ============ -->
@@ -94,7 +96,7 @@
              is not translated: a brand keeps its spelling in both languages,
              the way brands do. What IS translated is the line under it. -->
         <div class="brand"><b>Pips</b><i>სამაგიდო თამაშები</i></div>
-        <h1 class="logo-title">აირჩიე თამაში</h1>
+        <h1 class="pickTitle">აირჩიე თამაში</h1>
         <div class="games">
           <button class="game" onclick="chooseGame('domino')">
             <span class="gMark" data-mark="domino"></span>
@@ -114,7 +116,7 @@
           <button class="game" onclick="chooseGame('nardi')">
             <span class="gMark" data-mark="nardi"></span>
             <span class="gName">ნარდი</span>
-            <span class="gSub">გრძელი, კლასიკური · დამკა</span>
+            <span class="gSub">ნარდი და დამკა</span>
           </button>
         </div>
       </div>
@@ -242,7 +244,7 @@
       <h2>🪙 უფასო მონეტები</h2>
       <p class="roomSub" id="freeText">აიღე მონეტები და განაგრძე თამაში</p>
       <div class="freeAmount">+500</div>
-      <button class="room best" style="min-width:auto; padding:11px 26px;" onclick="takeFree()">
+      <button class="cta" onclick="takeFree()">
         <span class="rName">აიღე</span>
       </button>
       <button class="roomClose" onclick="closeFree()">დახურვა</button>
@@ -259,7 +261,7 @@
         <p class="roomSub">ამ სახელს დაინახავს მოწინააღმდეგე</p>
         <input id="nameInput" class="bigInput" maxlength="14" placeholder="შენი სახელი" autocomplete="off" />
         <div class="modalActions">
-          <button class="room best" style="min-width:auto; padding:11px 26px;" onclick="saveName()">
+          <button class="cta" onclick="saveName()">
             <span class="rName">სტუმრად შესვლა</span>
           </button>
         </div>
@@ -283,7 +285,7 @@
           <b id="accountName"></b>
         </div>
         <div class="modalActions">
-          <button class="room" style="min-width:auto; padding:11px 26px;" onclick="signOutNow()">
+          <button class="cta quiet" onclick="signOutNow()">
             <span class="rName">გამოსვლა</span>
           </button>
         </div>
@@ -440,8 +442,8 @@
         <p><b>კოლოდა.</b> ხუთკარტაში 36 კარტია და ხელში ხუთი გიჭირავს.
            სამკარტაში ექვსიანიდან ცხრიანამდე ამოღებულია — 20 კარტი, ხელში სამი.</p>
         <p><b>კარტის ძალა.</b> 6 · 7 · 8 · 9 · J · Q · K · 10 · A — ყურადღება:
-           ბურაში ათიანი ჯოტზე მაღლა დგას.</p>
-        <p><b>რა რამდენი ღირს.</b> ტუზი 11, ათიანი 10, კარალი 4, დამა 3, ჯოტი 2,
+           ბურაში ათიანი ვალეტზე მაღლა დგას.</p>
+        <p><b>რა რამდენი ღირს.</b> ტუზი 11, ათიანი 10, მეფე 4, დამა 3, ვალეტი 2,
            დანარჩენი — არაფერი. მთელ კოლოდაში ზუსტად 120 ქულაა.</p>
         <p><b>კოზირი.</b> დარიგების ბოლოს ერთი კარტი გადაბრუნდება — მისი ფერი
            კოზირია და ის კარტი კოლოდიდან ბოლო ასაღებია.</p>
@@ -468,7 +470,7 @@
         <p class="rSub">ოთხი მოთამაშე, გუნდების გარეშე — ყველა თავისთვის.</p>
         <p><b>კოლოდა.</b> 36 კარტი, ოღონდ ორი შავი ექვსიანის ნაცვლად ორი ჯოკერია.</p>
         <p><b>კარტის ძალა.</b> 6 · 7 · 8 · 9 · 10 · J · Q · K · A — ყურადღება:
-           ჯოკერში ათიანი ჯოტზე დაბლაა, ბურაში კი პირიქით.</p>
+           ჯოკერში ათიანი ვალეტზე დაბლაა, ბურაში კი პირიქით.</p>
         <p><b>24 ხელი, ოთხი სეტი.</b> ჯერ თითო კარტიდან რვამდე, მერე ოთხი ცხრიანი
            ხელი, მერე რვიდან უკან ერთამდე და კიდევ ოთხი ცხრიანი.</p>
         <p><b>კოზირი.</b> პატარა ხელებში დარჩენილი კოლოდის ზედა კარტი
@@ -565,7 +567,7 @@
       <p class="roomSub">თითო ანგარიშზე ერთხელ</p>
       <input id="promoInput" class="bigInput" maxlength="24" placeholder="კოდი" autocomplete="off" />
       <div class="modalActions">
-        <button class="room best" style="min-width:auto; padding:11px 26px;" onclick="redeemCode()">
+        <button class="cta" onclick="redeemCode()">
           <span class="rName">გამოყენება</span>
         </button>
       </div>
@@ -613,7 +615,7 @@
       <div class="profHead">
         <div class="profAvatar" id="profAvatar"><span class="ini">ს</span><img id="profPic" alt="" referrerpolicy="no-referrer" /></div>
         <div class="profWho">
-          <b id="profName">სტუმარი</b>
+          <b id="profName" data-raw>სტუმარი</b>
           <span id="profKind" class="profKind">სტუმრად თამაშობ</span>
         </div>
         <div class="profCoins">🪙 <b id="profCoins">0</b></div>
@@ -640,7 +642,7 @@
         </div>
         <div class="profDays" id="profDays"></div>
         <div class="modalActions">
-          <button class="room best" id="claimBtn" style="min-width:auto; padding:10px 24px;" onclick="claimDaily()">
+          <button class="cta" id="claimBtn"  onclick="claimDaily()">
             <span class="rName" id="claimLbl">მიიღე</span>
           </button>
         </div>
@@ -650,7 +652,7 @@
       <div id="paneAch" class="profAchList" style="display:none"></div>
 
       <div class="modalActions">
-        <button class="room" style="min-width:auto; padding:9px 20px;" onclick="closeProfile(); openName(true)">
+        <button class="cta quiet" onclick="closeProfile(); openName(true)">
           <span class="rName" id="profIdentityLbl">სახელის შეცვლა</span>
         </button>
       </div>
@@ -678,7 +680,7 @@
       <div id="joinBox">
         <input id="codeInput" class="codeInput" maxlength="4" placeholder="კოდი" autocomplete="off"
                oninput="this.value=this.value.toUpperCase()" onkeydown="if(event.key==='Enter') doJoin()" />
-        <button class="roomClose" style="margin-top:8px" onclick="doJoin()">შესვლა ▶</button>
+        <button class="cta" onclick="doJoin()">შესვლა ▶</button>
       </div>
       <button class="roomClose" onclick="closeFriend()">დახურვა</button>
     </div>
@@ -688,7 +690,7 @@
   <div class="rotate">
     <div class="phone">📱</div>
     <h2>გადააბრუნე მოწყობილობა</h2>
-    <p>დომინო თარაზულ (landscape) რეჟიმში ითამაშება — მოაბრუნე ტელეფონი გვერდზე.</p>
+    <p>თამაში თარაზულ (landscape) რეჟიმში ითამაშება — მოაბრუნე ტელეფონი გვერდზე.</p>
   </div>
 
   <div class="toast" id="toast"></div>
@@ -697,7 +699,6 @@
   <script src="js/socket.io.min.js"></script>
   <script src="js/config.js"></script>
   <script src="js/auth.js"></script>
-  <script src="js/jester.js"></script>
   <script src="js/gamemark.js"></script>
   <script src="js/tablelink.js"></script>
   <script src="js/profilecache.js"></script>
@@ -855,7 +856,7 @@
       const input = document.getElementById("nameInput");
       input.value = getName();
       document.getElementById("nameTitle").textContent = canCancel ? "შენ ვინ ხარ" : "როგორ შემოხვალ?";
-      document.getElementById("nameCancel").style.display = canCancel ? "inline-block" : "none";
+      document.getElementById("nameCancel").style.display = canCancel ? "" : "none";
       document.getElementById("nameOverlay").classList.add("show");
       paintSignIn();
       offerGoogle();
@@ -885,6 +886,7 @@
     function paintSoundBtn(){
       document.getElementById("sndBtn").textContent = Sound.muted() ? "🔇" : "🔊";
     }
+    Sound.use();
     function toggleSound(){ Sound.toggle(); paintSoundBtn(); if(!Sound.muted()) Sound.play("tap"); }
     // every button in the lobby gives a little click
     document.addEventListener("click", (e) => {
@@ -1051,11 +1053,13 @@
       document.getElementById("profXp").textContent = ME.into + " / " + ME.need;
       document.getElementById("profBar").style.width = Math.round(ME.into / ME.need * 100) + "%";
 
+      if (ME.achievements) document.getElementById("achCount").textContent =
+        ME.achievements.filter(a => a.done).length + "/" + ME.achievements.length;
       const s = ME.stats;
       const rate = s.matches ? Math.round(s.matchWins / s.matches * 100) : 0;
       const cells = [
         ["ნათამაშები", s.matches], ["მოგებული", s.matchWins], ["მოგების %", rate + "%"],
-        ["ხელები", s.hands], ["საუკეთესო ხელი", s.bestHand], ["საუკ. სერია", s.bestStreak],
+        ["ხელები", s.hands], ["საუკ. ხელი", s.bestHand], ["საუკ. სერია", s.bestStreak],
       ];
       const box = document.getElementById("profStats");
       box.innerHTML = "";
@@ -1321,7 +1325,7 @@
         n.innerHTML = "<b>" + row.rating + "</b>";
         if (row.wins) {
           const w = document.createElement("i");
-          w.textContent = row.wins + "გ";       // g for გამარჯვება
+          w.textContent = row.wins + " მოგება";
           n.appendChild(w);
         }
         el.appendChild(n);
@@ -1394,21 +1398,28 @@
         const card = document.createElement("div");
         card.className = "shopItem" + (item.equipped ? " on" : "");
 
-        // a real swatch of what is being bought, drawn from the item's own colours
+        // what is being bought: the thing itself, out of public/art
         const sw = document.createElement("div");
         sw.className = "swatch";
         if (item.kind === "table") {
           // the same thing the real table is: baize inside a wooden rim
           sw.style.background = `radial-gradient(75% 105% at 50% 25%, ${item.vars["--baize-lit"]}, ${item.vars["--baize"]} 55%, ${item.vars["--baize-deep"]})`;
-          sw.style.border = `3px solid ${item.vars["--wood"]}`;
+          const rim = document.createElement("span");
+          rim.className = "rim";
+          rim.style.backgroundImage = `url(art/rim-${item.id.split("-")[1]}.webp)`;
+          sw.appendChild(rim);
         } else {
           sw.style.background = item.vars["--baize"] || "#0f5230";
-          const t = document.createElement("i");
-          t.style.background = `linear-gradient(180deg, ${item.vars["--bone-hi"]}, ${item.vars["--bone"]})`;
-          t.style.borderColor = item.vars["--bone-edge"];
-          t.style.color = item.vars["--pip"];
-          t.textContent = "••";
-          sw.appendChild(t);
+          // the tile and the die the set puts on the table
+          const set = item.id.split("-")[1];
+          const t = document.createElement("i"); t.className = "sTile";
+          t.style.backgroundImage = `url(art/tile-${set}-h.webp)`;
+          // five and one, in the set's own pips
+          t.innerHTML = [[14,24],[14,72],[25,48],[36,24],[36,72],[75,48]].map(([x, y]) =>
+            `<b style="left:${x}%;top:${y}%;background-image:url(art/pip-${set}.webp)"></b>`).join("");
+          const d = document.createElement("i"); d.className = "sDie";
+          d.style.backgroundImage = `url(art/dice-${set}.webp)`;
+          sw.appendChild(t); sw.appendChild(d);
         }
 
         const name = document.createElement("b");
@@ -1519,6 +1530,7 @@
       document.getElementById("freeText").textContent =
         broke ? "მონეტები გამოგელია — აიღე უფასოდ და განაგრძე"
               : "მონეტები ჯერ გყოფნის — ითამაშე და მოიგე";
+      for (const e of document.querySelectorAll("#freeOverlay .cta, #freeOverlay .freeAmount")) e.style.display = broke ? "" : "none";
       document.getElementById("freeOverlay").classList.add("show");
     }
     function closeFree(){ document.getElementById("freeOverlay").classList.remove("show"); }

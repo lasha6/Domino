@@ -24,3 +24,6 @@ Thumbs.db
 *.log
 npm-debug.log*
 data/
+
+# python bytecode (tools/)
+__pycache__/

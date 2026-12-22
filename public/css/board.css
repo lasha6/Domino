@@ -7,10 +7,14 @@
    divider, a small engraved rosette on each checker, one restrained vine sprig
    where the wood would otherwise sit empty.
 
-   Everything decorative here is an SVG MASK held in a custom property and
-   painted with a CSS colour. Nothing is loaded from anywhere: the app has to
-   work with no network at all, and a mask recolours for the highlights without
-   a second copy of the drawing.
+   The boards, the checkers and the dice are pictures of models made in Blender
+   (tools/blender/), rendered from where the player sits. The camera leans
+   fourteen degrees, so everything with a thickness shows its near edge, and
+   every picture is a little taller than the thing it stands for: that is the
+   `--lip`. What is drawn here in CSS is only what CSS is for — the marks a
+   player plays by, and the shadows, because those move.
+
+   The pictures ship with the app. Nothing is ever fetched from anywhere else.
 
    Sizes come from the screen, which measures the box it is given and writes
    --cd (a checker), --rowH (half the board), --barW, --trayW, --ds (a die) and
@@ -56,18 +60,6 @@
   --br-lo:#8a6a2e;
   --br-line:rgba(201,164,90,.42);
 
-  /* ---- the ornament ----
-     One border tile, repeated: a pointed oval with a diamond between, which is
-     the border that runs round these boards. One rosette, small, for the face
-     of a checker. One vine sprig, used once in each half and once on the lid. */
-  --ornBand:url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 68"><g fill="none" stroke="%23000" stroke-width="1.5" stroke-linecap="round"><path d="M15 2v64"/><path d="M15 14c-5-2-8-6-7-11 5 1 8 5 7 11z"/><path d="M15 14c5-2 8-6 7-11-5 1-8 5-7 11z"/><path d="M15 30c-6 3-9 9-6 15 5-3 7-9 6-15z"/><path d="M15 30c6 3 9 9 6 15-5-3-7-9-6-15z"/><path d="M15 52c-4-1-6-4-5-8 4 1 6 4 5 8z"/><path d="M15 52c4-1 6-4 5-8-4 1-6 4-5 8z"/></g><g fill="%23000"><path d="M15 20l2.6 3.4-2.6 3.4-2.6-3.4z"/><path d="M15 58l2.2 3-2.2 3-2.2-3z"/><circle cx="15" cy="38" r="1.9"/></g></svg>');
-  --ornCrown:url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 40"><path fill="%23000" d="M6 30l-3-19 10 7 11-14 11 14 10-7-3 19z"/><rect fill="%23000" x="6" y="32" width="36" height="5" rx="1.6"/></svg>');
-  --ornMark:url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><g fill="%23000"><path d="M20 2c3.4 7 4.6 8.6 11.6 12C24.6 17.4 23.4 19 20 26c-3.4-7-4.6-8.6-11.6-12C15.4 10.6 16.6 9 20 2z" transform="translate(0 6)"/><circle cx="20" cy="20" r="2.6"/></g></svg>');
-  --ornVine:url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 72"><g fill="none" stroke="%23000" stroke-width="2.6" stroke-linecap="round"><path d="M10 52c22-6 36-18 44-34"/><path d="M54 18c14 10 30 12 46 4"/><path d="M54 18c-2-8 2-14 10-16"/><path d="M30 40c-6-8-4-16 4-19 5 6 4 14-4 19z"/><path d="M78 26c8-7 17-6 22 1-7 7-16 7-22-1z"/></g><g fill="%23000"><circle cx="106" cy="30" r="5"/><circle cx="117" cy="26" r="5"/><circle cx="112" cy="38" r="5"/><circle cx="123" cy="35" r="4.5"/><circle cx="117" cy="46" r="4"/></g></svg>');
-  --ornCorner:url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 60"><g fill="none" stroke="%23000" stroke-width="1.9" stroke-linecap="round"><path d="M5 55C5 27 27 5 55 5"/><path d="M5 41C5 21 21 5 41 5"/><path d="M14 55c6-16 18-28 34-34"/><path d="M22 22c-5-4-11-3-14 2 5 4 11 3 14-2z"/></g><g fill="%23000"><circle cx="41" cy="19" r="2.6"/><circle cx="19" cy="41" r="2.6"/></g></svg>');
-  --ornCornerR:url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 60"><g transform="translate(60 0) scale(-1 1)"><g fill="none" stroke="%23000" stroke-width="1.9" stroke-linecap="round"><path d="M5 55C5 27 27 5 55 5"/><path d="M5 41C5 21 21 5 41 5"/><path d="M14 55c6-16 18-28 34-34"/><path d="M22 22c-5-4-11-3-14 2 5 4 11 3 14-2z"/></g><g fill="%23000"><circle cx="41" cy="19" r="2.6"/><circle cx="19" cy="41" r="2.6"/></g></g></svg>');
-  --ornCornerB:url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 60"><g transform="translate(0 60) scale(1 -1)"><g fill="none" stroke="%23000" stroke-width="1.9" stroke-linecap="round"><path d="M5 55C5 27 27 5 55 5"/><path d="M5 41C5 21 21 5 41 5"/><path d="M14 55c6-16 18-28 34-34"/><path d="M22 22c-5-4-11-3-14 2 5 4 11 3 14-2z"/></g><g fill="%23000"><circle cx="41" cy="19" r="2.6"/><circle cx="19" cy="41" r="2.6"/></g></g></svg>');
-  --ornCornerRB:url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 60"><g transform="translate(60 60) scale(-1 -1)"><g fill="none" stroke="%23000" stroke-width="1.9" stroke-linecap="round"><path d="M5 55C5 27 27 5 55 5"/><path d="M5 41C5 21 21 5 41 5"/><path d="M14 55c6-16 18-28 34-34"/><path d="M22 22c-5-4-11-3-14 2 5 4 11 3 14-2z"/></g><g fill="%23000"><circle cx="41" cy="19" r="2.6"/><circle cx="19" cy="41" r="2.6"/></g></g></svg>');
 }
 
 /* The two board screens sit on navy, not on the green baize the card tables
@@ -175,7 +167,8 @@ body{
    ===================================================================== */
 .seatPlate{
   display:flex; align-items:center; gap:9px;
-  flex:0 1 auto; padding:3px 10px 3px 3px; border-radius:999px;
+  /* never squeezed: the name would run out of its own plate over the turn line */
+  flex:none; padding:3px 10px 3px 3px; border-radius:999px;
   --avaW:32px;
   background:linear-gradient(180deg, rgba(58,38,22,.9), rgba(35,23,13,.92));
   border:1px solid var(--br-lo);
@@ -246,15 +239,29 @@ body{
    totals. Things go in this order as the screen narrows: the practice badge,
    then the pip counts, then the turn line — which the button on the felt is
    already saying. */
-@media (max-width:1040px){ .stage .top .badge{ display:none; } }
-@media (max-width:920px){ .stage .top .pipStat{ display:none; } }
-@media (max-width:820px){ .stage .top .bStat{ display:none; } }
+@media (max-width:1300px){ .stage .top .badge{ display:none; } }
+@media (max-width:1040px){ .stage .top .pipStat{ display:none; } }
+@media (max-width:1300px){
+  .stage .top .bStat{ display:none; }
+  /* there is no room in the bar for a sentence, so it hangs under it */
+  .stage .top{ position:relative; }
+  .stage .top .msg{
+    position:absolute; right:50%; top:calc(100% + 3px); transform:translateX(50%); z-index:30;
+    max-width:70vw; padding:6px 13px; border-radius:999px; pointer-events:none;
+    background:rgba(12,8,4,.86); box-shadow:0 0 0 1px var(--br-lo), 0 3px 9px rgba(0,0,0,.5);
+  }
+  .stage .top .msg:empty{ display:none; }
+}
 
 @media (max-width:760px){
   .seatPlate{ --avaW:26px; }
   .seatPlate .who b{ font-size:11px; max-width:15vw; }
   .seatPlate .who i{ font-size:10px; }
+  .stage .top .newgame{ padding:6px 10px; font-size:12px; }
+  .seatPlate.them .who b{ max-width:11vw; }
   .seatPlate .who i.purse::before{ width:8px; height:8px; }
+/* the smallest phones: the face is enough, and the count beside it is the game */
+@media (max-width:700px){ .seatPlate.them .who b, .seatPlate.them .who i:not(.bank){ display:none; } }
 }
 
 /* =====================================================================
@@ -314,283 +321,80 @@ body{
   50%     { box-shadow:0 0 0 2px var(--br-hi), inset 0 3px 0 rgba(255,255,255,.28),
                        inset 0 -5px 8px rgba(0,0,0,.45), 0 7px 20px rgba(236,207,144,.35); }
 }
-/* Walnut has figure in it — bands of light and dark running along the grain,
-   not one flat brown. Four layers do it: two fine repeats at slightly different
-   angles for the grain itself, one broad sweep for the figure, and a vignette
-   so the middle of a board is not as bright as its edge. */
-/* A piece of timber laid inside a box. The element keeps its gradient as the
-   fallback, for anything that will not run an SVG filter. */
-svg.grain{
-  position:absolute; inset:0; width:100%; height:100%;
-  pointer-events:none; z-index:0;
-}
+/* =====================================================================
+   the case
+   ===================================================================== */
+/* The box is the wood as it stands on the table; the picture overhangs it by
+   the far edge above and the near edge below, in the proportions boards.py
+   rendered it (UPV .16 and DNV .09 on a case 11.32 deep). */
 .boardFrame{
-  position:relative; border-radius:7px; overflow:hidden;
+  position:relative;
   padding:var(--frameP, 9px) var(--frameS, 22px);
-  background:
-    /* the grain: fine, low contrast, and never a hard edge */
-    repeating-linear-gradient(89deg, rgba(0,0,0,.07) 0 1px, rgba(0,0,0,0) 1px 4px,
-                              rgba(255,255,255,.022) 4px 5px, rgba(0,0,0,0) 5px 13px),
-    /* the figure: broad soft bands, the thing that makes walnut walnut */
-    repeating-linear-gradient(84deg, rgba(0,0,0,.11) 0 9px, rgba(0,0,0,0) 9px 26px,
-                              rgba(255,255,255,.035) 26px 34px, rgba(0,0,0,0) 34px 62px),
-    radial-gradient(120% 80% at 30% 0%, rgba(255,255,255,.10), rgba(0,0,0,0) 60%),
-    radial-gradient(110% 90% at 80% 100%, rgba(0,0,0,.22), rgba(0,0,0,0) 55%),
-    linear-gradient(158deg, var(--wal-hi) 0%, var(--wal) 38%, var(--wal-lo) 80%, var(--wal-edge) 100%);
-  box-shadow:
-    inset 0 2px 0 rgba(255,255,255,.16),          /* the top edge catching light */
-    inset 0 -3px 5px rgba(0,0,0,.55),             /* and the underside of it */
-    inset 3px 0 6px rgba(0,0,0,.35),
-    inset -3px 0 6px rgba(0,0,0,.35),
-    0 0 0 1px var(--wal-edge),
-    0 22px 50px rgba(0,0,0,.6);
+  --over:-1.413%; --tall:102.21%;
+  --art:url(../art/nardi.webp);
 }
-/* the playing field is sunk into the wood: a brass line round it, and a shadow
-   falling from the rail onto the felt */
-/* The timber is the bottom layer inside the case. Only the board itself
-   needs lifting off it — the dice and the controls are already positioned,
-   and giving THEM position:relative would take the controls off the felt and
-   put them back in the flow, which makes the case taller than the screen. */
-.boardFrame > .nboard, .boardFrame > .dboard{ position:relative; z-index:1; }
 .boardFrame::before{
-  content:""; position:absolute;
-  top:calc(var(--frameP, 9px) - 4px); bottom:calc(var(--frameP, 9px) - 4px);
-  left:calc(var(--frameS, 22px) - 4px); right:calc(var(--frameS, 22px) - 4px);
-  border:1px solid var(--br-line);
-  border-radius:3px;
-  box-shadow:0 0 10px 3px rgba(0,0,0,.45) inset, 0 2px 6px rgba(0,0,0,.5);
-  pointer-events:none; z-index:2;
+  content:""; position:absolute; left:0; right:0; top:var(--over); height:var(--tall);
+  background:var(--art) 0 0 / 100% 100% no-repeat;
+  /* what a slab of walnut puts on the cloth under it: tight, then wide */
+  filter:drop-shadow(0 3px 3px rgba(0,0,0,.55)) drop-shadow(0 16px 20px rgba(0,0,0,.5));
 }
-.boardFrame::after{
-  content:""; position:absolute; inset:1px;
-  pointer-events:none; z-index:3;
-  background:linear-gradient(160deg, var(--br-hi), var(--br) 45%, var(--br-lo));
-  opacity:.72;
-  /* The carving on the rail: a band running the length of each side, and a
-     scroll turned into each corner. A mask cannot be rotated, so the four
-     corners are four drawings; they are one file's worth of path each. */
-  --ornW:calc(var(--frameS, 22px) * .60);
-  --ornC:calc(var(--frameS, 22px) * 1.5);
-  -webkit-mask:
-    var(--ornBand) repeat-y left calc(var(--frameS, 22px) * .19) top 0 / var(--ornW) calc(var(--ornW) * 2.3),
-    var(--ornBand) repeat-y right calc(var(--frameS, 22px) * .24) top 0 / var(--ornW) calc(var(--ornW) * 2.3),
-    var(--ornCorner) no-repeat left top / var(--ornC) var(--ornC),
-    var(--ornCornerR) no-repeat right top / var(--ornC) var(--ornC),
-    var(--ornCornerB) no-repeat left bottom / var(--ornC) var(--ornC),
-    var(--ornCornerRB) no-repeat right bottom / var(--ornC) var(--ornC);
-  mask:
-    var(--ornBand) repeat-y left calc(var(--frameS, 22px) * .24) top 0 / var(--ornW) calc(var(--ornW) * 2.3),
-    var(--ornBand) repeat-y right calc(var(--frameS, 22px) * .24) top 0 / var(--ornW) calc(var(--ornW) * 2.3),
-    var(--ornCorner) no-repeat left top / var(--ornC) var(--ornC),
-    var(--ornCornerR) no-repeat right top / var(--ornC) var(--ornC),
-    var(--ornCornerB) no-repeat left bottom / var(--ornC) var(--ornC),
-    var(--ornCornerRB) no-repeat right bottom / var(--ornC) var(--ornC);
-}
+.boardFrame > .nboard, .boardFrame > .dboard{ position:relative; z-index:1; }
 
 /* =====================================================================
    ნარდი
    ===================================================================== */
+/* Nothing here is painted: the field, the points, the seam and the trays are
+   all in the picture. These boxes are where a finger may land, and they are
+   laid on it to the pixel by fit(). */
 .nboard{
   position:relative; display:flex; flex-direction:column;
   /* a drag across the felt must move a checker, not scroll the page */
   touch-action:none;
-  border-radius:2px; overflow:hidden;
-  background:
-    repeating-linear-gradient(90deg, rgba(0,0,0,.06) 0 1px, rgba(0,0,0,0) 1px 5px,
-                              rgba(255,255,255,.02) 5px 6px, rgba(0,0,0,0) 6px 15px),
-    repeating-linear-gradient(86deg, rgba(0,0,0,.09) 0 11px, rgba(0,0,0,0) 11px 30px,
-                              rgba(255,255,255,.028) 30px 39px, rgba(0,0,0,0) 39px 70px),
-    radial-gradient(100% 70% at 50% 0%, rgba(255,255,255,.06), rgba(0,0,0,0) 62%),
-    linear-gradient(180deg, #3b2819, #2d1d12 55%, #241710);
-  box-shadow:inset 0 0 0 1px rgba(0,0,0,.65), inset 0 8px 26px rgba(0,0,0,.42);
 }
 .nrow{ display:flex; height:var(--rowH); align-items:stretch; }
-
-/* The field is sunk into the wood. Two things say so: the rail throws a
-   shadow inward on all four sides, and the light falls off towards the corners
-   the way it does inside any box with walls. The second one goes OVER the
-   checkers — a piece in the corner of a real board is in shade too, and
-   leaving it lit is most of what makes a board look printed. */
-.nrows{
-  display:flex; position:relative;
-  perspective:1500px; perspective-origin:50% 50%;
-  box-shadow:
-    inset 0 10px 16px -5px rgba(0,0,0,.66),
-    inset 0 -9px 15px -5px rgba(0,0,0,.48),
-    inset 11px 0 18px -8px rgba(0,0,0,.55),
-    inset -11px 0 18px -8px rgba(0,0,0,.55);
-}
-.nrows::after{
-  content:""; position:absolute; inset:0; z-index:5; pointer-events:none;
-  background:
-    radial-gradient(125% 100% at 50% 42%, rgba(0,0,0,0) 62%, rgba(0,0,0,.15) 100%),
-    linear-gradient(180deg, rgba(0,0,0,.10), rgba(0,0,0,0) 13%,
-                    rgba(0,0,0,0) 89%, rgba(0,0,0,.07));
-}
-.nhalf{
-  flex:1 1 0; min-width:0; position:relative; overflow:hidden;
-  transform-style:preserve-3d;
-}
-.nhalf .face.inside > svg.grain{ z-index:0; }
-.nhalf .face{ backface-visibility:hidden; }
-.nhalf .face.inside{ display:flex; flex-direction:column; }
-.nhalf .face.outside{
-  position:absolute; inset:0;
-  transform:rotateY(180deg) translateZ(1px);
-}
-
-/* Cut shallow into the middle of each half, and never the same twice: the
-   vine on one, the country on the other. A board that says the same thing
-   twice is a pattern, not a piece of work. */
-.nhalf::after{
-  content:""; position:absolute; z-index:0; pointer-events:none;
-  left:50%; top:50%; transform:translate(-50%, -50%);
-  width:52%; height:28%;
-  background:linear-gradient(160deg, var(--br-hi), var(--br) 45%, var(--br-lo));
-  opacity:.42;
-  -webkit-mask:var(--ornVine) no-repeat center / contain;
-  mask:var(--ornVine) no-repeat center / contain;
-  filter:drop-shadow(0 1px 0 rgba(0,0,0,.5));
-}
-/* The vine on the left, the country on the right. Neither is covered: the
-   controls stand on the seam between them, which is the one place on a board
-   where nothing is ever drawn and nothing ever stands. */
-.nhalf.right::after{
-  width:58%; height:30%; opacity:.40;
-  -webkit-mask-image:var(--ornMap);
-  mask-image:var(--ornMap);
-}
-.nhalf .nrow{ position:relative; z-index:1; }
+.nrows{ display:flex; position:relative; }
+.nhalf{ flex:1 1 0; min-width:0; position:relative; display:flex; flex-direction:column; }
 
 /* ---------------- opening the case ----------------
-   Hinged down the middle and opened like a book: it begins shut, the left half
-   lying face down over the right one and the pair of them in the middle of the
-   table. The cover comes over to the left, turning as it goes.
+   A film of the model: shut, the leaf lying face down on the other; the lid
+   comes over about the seam and drops flat. The last frame IS the board, so
+   the film is simply taken away. It is one and a tenth of the case wide
+   because a leaf standing on its hinge is taller than a leaf lying down.
 
-   Both classes are taken off by a timer whether the animation ran or not.
-   `backwards` holds the FIRST frame of an animation that never runs, and a
-   background tab would otherwise be left looking at a board shut for good. */
-.nboard.opening .nrows{
-  animation:caseCentre 1.5s cubic-bezier(.36,.02,.2,1) backwards;
+   The film is only ever laid over a board that is already there. If it does
+   not load or does not run there is a board, open, with nothing on it yet. */
+.boardFrame.opening::before, .boardFrame.opening > .nboard,
+.boardFrame.opening > .sidePanel{ visibility:hidden; }
+.openFilm{
+  position:absolute; z-index:8; left:-6%; top:-21%; width:112%; height:142%;
+  pointer-events:none;
+  filter:drop-shadow(0 12px 16px rgba(0,0,0,.45));
 }
-.nboard.opening .nhalf.left{
-  transform-origin:100% 50%;
-  /* the turning cover is in front of everything until it is down: .nrows
-     flattens its children into one plane, and without this the half underneath
-     paints straight through the lid */
-  z-index:3;
-  animation:openCover 1.5s cubic-bezier(.36,.02,.2,1) backwards;
-}
-.nboard.opening .nhalf.right{ z-index:1; }
-.nboard.opening .ntray,
-.nboard.opening .ndiv{ animation:trayIn .5s ease-out 1.15s backwards; }
 /* nothing is on the board while the case is shut — the checkers are set out
    after it opens, which is the point of watching it open */
 .nboard.opening .chk{ opacity:0; }
-@keyframes caseCentre{
-  from{ transform:translateX(-25%); }
-  74%{ transform:translateX(-3%); }
-  to{ transform:none; }
-}
-@keyframes openCover{
-  from{ transform:rotateY(180deg); }
-  74%{ transform:rotateY(-7deg); }
-  90%{ transform:rotateY(3deg); }
-  to{ transform:none; }
-}
-@keyframes trayIn{ from{ opacity:0; } to{ opacity:1; } }
 
 /* the checkers are set out one after another, each let down onto its point */
 .nboard.dealing .chk{
-  animation:layDown .30s cubic-bezier(.2,.9,.35,1) backwards;
+  animation:layDown .30s cubic-bezier(.45,0,.75,.6) backwards;
   animation-delay:calc(var(--i, 0) * 34ms);
 }
 @keyframes layDown{
-  from{ opacity:0; transform:translateY(-34px) scale(.72); }
-  70%{ opacity:1; transform:translateY(2px) scale(1.04); }
+  from{ opacity:0; transform:translateY(-30px) scale(1.25); }
+  45%{ opacity:1; }
   to{ opacity:1; transform:none; }
 }
 .dboard.dealing .pc{
-  animation:layDown .28s cubic-bezier(.2,.9,.35,1) backwards;
+  animation:layDown .28s cubic-bezier(.45,0,.75,.6) backwards;
   animation-delay:calc(var(--i, 0) * 26ms);
 }
 
-/* ---------------- the outside of the case ----------------
-   Walnut, a brass rule, the ornament band down each side and the name across
-   it. Seen for the second and a half it takes to open the board — restrained
-   on purpose, because a crowded lid looks like a souvenir. */
-.lid{
-  position:absolute; inset:0; overflow:hidden;
-  display:flex; flex-direction:column; align-items:center; justify-content:center;
-  background:
-    repeating-linear-gradient(89deg, rgba(0,0,0,.13) 0 1px, rgba(255,255,255,.03) 1px 4px,
-                              rgba(0,0,0,0) 4px 11px),
-    linear-gradient(162deg, #5a3d27, #3a2718 56%, #26170f);
-}
-.lid .lidBorder{
-  position:absolute; inset:6%;
-  border:1px solid var(--br-line);
-  box-shadow:inset 0 0 0 4px rgba(0,0,0,.28), inset 0 0 0 5px rgba(201,164,90,.16);
-}
-.lid .lidTitle{
-  position:relative; z-index:2;
-  /* vw rather than a container unit: the app runs in whatever WebView the
-     phone has, and an unsupported unit takes the whole clamp down with it */
-  font:600 clamp(11px, 3.1vw, 21px)/1 var(--font-display);
-  letter-spacing:.34em; text-indent:.34em;
-  color:var(--br-hi);
-  text-shadow:0 1px 0 rgba(0,0,0,.7);
-}
-/* the ornament band, down both edges of the lid */
-.lid .lidVine{
-  position:absolute; left:10%; top:14%; bottom:14%; width:11px;
-  background:var(--br); opacity:.30;
-  -webkit-mask:var(--ornBand) repeat-y center / 100% 34px;
-  mask:var(--ornBand) repeat-y center / 100% 34px;
-}
-.lid .lidCross{
-  position:absolute; right:10%; top:14%; bottom:14%; width:11px;
-  background:var(--br); opacity:.30;
-  -webkit-mask:var(--ornBand) repeat-y center / 100% 34px;
-  mask:var(--ornBand) repeat-y center / 100% 34px;
-}
-/* one sprig under the name, and nothing else */
-.lid .lidMap{
-  position:relative; z-index:2;
-  width:42%; height:16%; margin-top:5%;
-  background:var(--br); opacity:.42;
-  -webkit-mask:var(--ornVine) no-repeat center / contain;
-  mask:var(--ornVine) no-repeat center / contain;
-}
-
-/* ---------------- the divider ----------------
-   The seam where the halves meet: walnut, a brass hinge plate top and bottom,
-   the ornament band running between them, and the bar a hit checker waits on. */
+/* the seam, and the bar a hit checker waits on */
 .nmid{
-  flex:none; width:var(--barW); align-self:stretch; position:relative;
-  background:
-    linear-gradient(90deg, rgba(0,0,0,.5), rgba(0,0,0,0) 22%, rgba(0,0,0,0) 78%, rgba(0,0,0,.5)),
-    linear-gradient(90deg, var(--wal-lo), var(--wal) 40%, var(--wal-hi) 52%, var(--wal) 62%, var(--wal-lo));
-  z-index:2;
-  box-shadow:inset 0 2px 0 rgba(255,255,255,.16),
-             inset 2px 0 0 rgba(201,164,90,.16), inset -2px 0 0 rgba(201,164,90,.16),
-             -5px 0 10px rgba(0,0,0,.5),        /* what the wall throws left */
-             5px 0 10px rgba(0,0,0,.5);         /* and right, onto the field */
+  flex:none; width:var(--barW); align-self:stretch; position:relative; z-index:2;
   display:flex; flex-direction:column; align-items:center; justify-content:space-between;
-  padding:2% 0;
-}
-.nmid::before{
-  content:""; position:absolute; left:50%; top:9%; bottom:9%;
-  width:72%; transform:translateX(-50%);
-  background:linear-gradient(160deg, var(--br-hi), var(--br) 45%, var(--br-lo));
-  opacity:.62; pointer-events:none; z-index:0;
-  -webkit-mask:var(--ornBand) repeat-y center / 100% calc(var(--barW, 24px) * 1.9);
-  mask:var(--ornBand) repeat-y center / 100% calc(var(--barW, 24px) * 1.9);
-}
-.nmid .hinge{
-  flex:none; width:56%; height:0; padding-bottom:26%; border-radius:2px;
-  background:linear-gradient(180deg, var(--br-hi), var(--br) 45%, var(--br-lo));
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.5), 0 1px 3px rgba(0,0,0,.6);
+  padding:12% 0;
 }
 .nmid .barHalf{
   position:relative; z-index:1;
@@ -599,282 +403,166 @@ svg.grain{
 }
 .nmid .barHalf.can{ box-shadow:inset 0 0 0 1px var(--br-hi); }
 .nmid .barHalf.from{ box-shadow:inset 0 0 0 2px var(--br-hi); }
-.nmid .barChk{ width:calc(var(--cd) * .8); height:calc(var(--cd) * .8); border-radius:50%; }
 
-/* ---------------- the points ----------------
-   Long, slim, ivory and wine, each with a hairline of brass down its edges. */
+/* ---------------- the points ---------------- */
 .npt{
   position:relative; flex:1 1 0; min-width:0;
   display:flex; flex-direction:column; align-items:center;
 }
-.nrow.nbot .npt{ flex-direction:column-reverse; }
-/* A point is inlaid: the wood is cut away and the ivory or the wine is let in,
-   with a line of brass round the edge of it. The outer shape IS that line —
-   the inner one sits a pixel and a half inside it. */
+.nrow.nbot .npt{ flex-direction:column-reverse; padding-bottom:calc(var(--rowH) * .028); }
+/* The inlay itself is in the wood. This is the same shape laid over it, clear
+   until there is something to say about the point. */
 .npt .tri{
   position:absolute; left:3%; right:3%; top:1.5%; bottom:12%;
-  background:var(--ptEdge, linear-gradient(180deg, rgba(214,178,102,.92), rgba(138,106,38,.5)));
+  background:var(--ptEdge, transparent);
   clip-path:polygon(0 0, 100% 0, 50% 100%);
-  filter:drop-shadow(0 1px 1px rgba(0,0,0,.5));
 }
 .npt .tri::after{
-  content:""; position:absolute; inset:1.5px;
-  background:var(--ptFill, linear-gradient(180deg, var(--ivory-hi), var(--ivory-lo)));
+  content:""; position:absolute; inset:2px;
+  background:var(--ptFill, transparent);
   clip-path:polygon(0 0, 100% 0, 50% 100%);
-  /* the shoulder of the cut: the wood stands a hair proud of the inlay */
-  box-shadow:inset 0 2px 2px rgba(0,0,0,.30);
 }
-.npt.odd .tri::after{ --ptFill:linear-gradient(178deg, var(--ebony-hi), var(--ebony) 52%, var(--ebony-lo)); }
 /* the far half is the near half turned over: base to the outside, tip inward */
 .nrow.nbot .npt .tri{ top:12%; bottom:1.5%; transform:scaleY(-1); }
 
 /* Three different things, three different marks.
-     · pick — one of yours that has somewhere to go: brass on the checker itself
+     · pick — one of yours that has somewhere to go: brass round the checker
      · from — the one in your hand: brighter brass
      · can  — where it may go: the point lit
-   The point is a flat colour rather than a gradient, so it reads the same
-   either way up. A gradient always fades out at exactly the end that half of
-   the board shows you, which is how the near half once came to look unmarked. */
-.npt.can .tri{ --ptEdge:var(--br-hi); }
-.npt.can .tri::after{ --ptFill:#d9c48c; }
-.npt.from .tri{ --ptEdge:var(--br-hi); }
-.npt.from .tri::after{ --ptFill:#e7d3a0; }
-.npt.pick .tri{ --ptEdge:rgba(236,207,144,.75); }
+   Light laid on the inlay, not paint over it, so ivory stays ivory and ebony
+   ebony underneath — and flat, so it reads the same either way up. A gradient
+   always fades out at exactly the end that half of the board shows you. */
+.npt.can .tri{ --ptEdge:rgba(255,222,140,.80); }
+.npt.can .tri::after{ --ptFill:rgba(222,150,40,.42); }
+.npt.from .tri{ --ptEdge:rgba(255,226,150,.55); }
+.npt.from .tri::after{ --ptFill:rgba(255,214,120,.16); }
+.npt.pick .tri{ --ptEdge:rgba(236,207,144,.34); }
+.npt.can{ cursor:pointer; }
 
-.npt.pick .chk:last-child{
-  box-shadow:0 0 0 1px var(--br-hi), 0 0 5px rgba(236,207,144,.42),
-             0 2px 3px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.25);
-}
-.npt.from .chk:last-child{
-  box-shadow:0 0 0 2px var(--br-hi), 0 0 8px rgba(236,207,144,.55),
-             0 2px 3px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.25);
-}
+.npt.pick .chk:last-child{ --ring:0 0 0 1.5px var(--br-hi), 0 0 7px rgba(236,207,144,.6); }
+.npt.from .chk:last-child{ --ring:0 0 0 2.5px var(--br-hi), 0 0 10px rgba(236,207,144,.75); }
 
 /* ---------------- the checkers ----------------
-   Turned discs, ivory and wine, with a brass rim and a small engraved rosette.
-   The engraving is deliberately faint: it is a mark on a playing piece, not a
-   picture of anything. */
-/* A checker is a turned disc with thickness, not a coloured circle. The stack
-   of flat shadows under it is its EDGE — each one a millimetre of the side of
-   the piece catching less light than the one above — and the inset pair is the
-   bevel where the top face rolls over into it. The brass ring is the band
-   round the rim. */
-.chk{
-  position:relative; flex:none;
-  width:var(--cd); height:var(--cd); border-radius:50%;
-  margin-top:var(--chkGap, 0px);
-  box-shadow:
-    0 0 0 1px var(--br-lo),                       /* the rim */
-    0 1px 0 rgba(0,0,0,.40),                      /* and the side of it, */
-    0 2px 0 rgba(0,0,0,.34),                      /* a layer at a time */
-    0 3px 0 rgba(0,0,0,.28),
-    0 4px 0 rgba(0,0,0,.20),
-    0 6px 8px rgba(0,0,0,.55),                    /* what it casts on the felt */
-    0 11px 16px rgba(0,0,0,.38),                  /* and the soft edge of that */
-    inset 0 2px 2px rgba(255,255,255,.42),        /* the bevel, lit from above */
-    inset 0 -3px 4px rgba(0,0,0,.34);
+   A turned disc with a dished face, a ring of brass let into it and a bunch of
+   grapes struck in the middle. `--ring` is the mark a player plays by and it
+   goes under the shadow, so a marked piece still stands on the board. */
+.chk, .pc{
+  --lip:7.26%; --ring:0 0 0 0 transparent;
+  position:relative; flex:none; border-radius:50%;
+  box-shadow:var(--ring),
+    calc(var(--dia) * .02) calc(var(--dia) * .10) calc(var(--dia) * .06) rgba(0,0,0,.50),
+    calc(var(--dia) * .05) calc(var(--dia) * .17) calc(var(--dia) * .20) rgba(0,0,0,.45);
 }
-/* the band of brass let into the rim, and the groove just inside it */
-.chk::before{
-  content:""; position:absolute; inset:8%;
-  border-radius:50%;
-  box-shadow:
-    0 0 0 max(1px, calc(var(--cd) * .045)) rgba(201,164,90,.85),
-    inset 0 1px 1px rgba(0,0,0,.34), 0 1px 0 rgba(255,255,255,.24);
+.chk::before, .pc::before{
+  content:""; position:absolute; left:0; right:0; top:0; height:calc(100% + var(--lip));
+  background:var(--piece) 0 0 / 100% 100% no-repeat;
+}
+.chk{
+  --dia:var(--cd);
+  width:var(--cd); height:var(--cd); margin-top:var(--chkGap, 0px);
 }
 .nrow.nbot .chk{ margin-top:0; margin-bottom:var(--chkGap, 0px); }
+/* Boxwood and ebony, neither one touched by the shop. A checker's colour is
+   not decoration, it is how a player tells his own fifteen from the other
+   fifteen, and it broke the moment the light piece started reading the skin
+   the dice wear. Only the dice follow the shop; the board never does. */
+.chk.w, .pc.w{ --piece:url(../art/chk-w.webp); }
+.chk.b, .pc.b{ --piece:url(../art/chk-b.webp); }
 /* the one in your hand: it follows the finger and takes no taps of its own */
 .chk.dragGhost{
   position:fixed; z-index:60; margin:0; pointer-events:none;
-  transform:translate(-50%, -50%) scale(1.14);
-  filter:drop-shadow(0 10px 12px rgba(0,0,0,.6));
+  transform:translate(-50%, -62%) scale(1.18);
+  box-shadow:none; filter:drop-shadow(3px 16px 9px rgba(0,0,0,.5));
 }
-/* Fixed ivory and ebony, neither one touched by the shop. A ნარდი checker is
-   not a domino tile: its colour is not decoration, it is how a player tells
-   his own fifteen from the other fifteen, and it broke the moment the light
-   piece started reading the same skin the dice do — a dark tile set turned
-   both colours on the board the same colour. Only the dice follow the shop
-   now; the board never does. */
-.chk.w{
-  background:
-    radial-gradient(circle at 50% 50%, rgba(125,104,68,0) 63%, rgba(125,104,68,.30) 67%, rgba(125,104,68,0) 74%),
-    radial-gradient(circle at 36% 30%, var(--ivory-hi), var(--ivory) 58%, var(--ivory-lo));
-  --mark:var(--ivory-ink);
-}
-.chk.b{
-  background:
-    radial-gradient(circle at 50% 50%, rgba(236,207,144,0) 63%, rgba(236,207,144,.26) 67%, rgba(236,207,144,0) 74%),
-    radial-gradient(circle at 36% 30%, var(--wine-hi), var(--wine) 58%, var(--wine-lo));
-  --mark:var(--br-hi);
-}
-/* A small bunch struck into the face — a mark on a playing piece, not a
-   picture of a fruit: a quarter of the disc, and brass on both colours so the
-   two pieces are a pair rather than two different objects. */
-.chk::after{
-  content:""; position:absolute; inset:29%;
-  background:linear-gradient(160deg, var(--br-hi), var(--br) 50%, var(--br-lo));
-  opacity:.9;
-  -webkit-mask:var(--ornBunch) no-repeat center / contain;
-  mask:var(--ornBunch) no-repeat center / contain;
-  filter:drop-shadow(0 1px 0 rgba(0,0,0,.4));
-}
+.nmid .barChk{ --cdBar:calc(var(--cd) * .86); --dia:var(--cdBar); width:var(--cdBar); height:var(--cdBar); }
 .chk .more{
-  position:absolute; inset:0; z-index:2; display:grid; place-items:center;
-  /* how many are in the stack, and it has to be readable: the wider rail
-     took the checker down far enough that this fell under ten pixels */
-  font:700 max(10px, calc(var(--cd) * .46))/1 var(--font-ui); color:var(--wal-lo);
+  /* how many are in the stack, on a plate of its own: the face has grapes
+     struck into it and a number cut across those reads as neither */
+  position:absolute; left:50%; top:50%; z-index:2; transform:translate(-50%,-50%);
+  min-width:max(15px, calc(var(--cd) * .56)); height:max(14px, calc(var(--cd) * .50));
+  padding:0 3px; border-radius:999px; display:grid; place-items:center;
+  font:800 max(10px, calc(var(--cd) * .38))/1 var(--font-ui);
+  color:var(--ivory-hi); background:rgba(18,11,6,.86);
+  box-shadow:0 0 0 1px var(--br-lo);
 }
-.chk.b .more{ color:var(--ivory-hi); }
 
 /* ---------------- the dice ----------------
-   Six faces on a preserve-3d box. To show a face you turn the box so that face
-   points at you, and the throw is that turn plus a few whole revolutions.
-
-   NO filter and NO opacity on the cube, ever: either one flattens the subtree,
-   the six faces collapse into one plane, and a die turned edge-on becomes a
-   line lying on the felt. The shadow and the dimming live on the faces. */
+   Every skin's die is a sheet of pictures: a row for the face it will show and
+   eighteen columns of it turning over, the last of them at rest. The throw is
+   the box travelling across the board while the sheet steps along
+   (throwDice in nardi.html). */
 .diceLayer{
   position:absolute; inset:var(--frameP, 8px); pointer-events:none; z-index:5;
-  perspective:1100px; perspective-origin:50% 50%;
 }
 .d3{
   position:absolute; left:0; top:0;
-  width:var(--ds); height:var(--ds);
-  transform-style:preserve-3d;
+  /* the picture has room round it for a corner to swing through */
+  width:calc(var(--ds) * 1.62); height:calc(var(--ds) * 1.62);
 }
-.d3.spent .f{ opacity:.34; }
+.d3 .shade{
+  position:absolute; left:16%; top:22%; width:74%; height:72%; border-radius:26%;
+  background:rgba(0,0,0,.55); filter:blur(calc(var(--ds) * .09));
+  transform:translate(4%, 7%);
+}
+.d3 .cube{
+  position:absolute; inset:0;
+  background:var(--diceImg) 100% calc((var(--v) - 1) * 20%) / 1800% 600% no-repeat;
+}
+/* Played: it goes into shadow. Not see-through — ivory at a third of its
+   opacity over walnut is brown, and stops being a die. */
+.d3.spent .cube{ filter:brightness(.46) saturate(.7); }
 .d3.gone{ opacity:0; transition:opacity .25s; }
-.d3 .f{
-  position:absolute; inset:0; border-radius:16%;
-  background:linear-gradient(150deg, var(--piece-hi), var(--piece) 55%, var(--piece-lo));
-  border:1px solid var(--br-lo);
-  box-shadow:inset 0 0 calc(var(--ds) * .10) rgba(90,70,40,.22),
-             0 calc(var(--ds) * .07) calc(var(--ds) * .13) rgba(0,0,0,.55);
-  display:grid; grid-template-columns:repeat(3, 1fr); grid-template-rows:repeat(3, 1fr);
-  padding:13%; gap:4%;
-}
-.d3 .f1{ transform:translateZ(calc(var(--ds) / 2)); }
-.d3 .f6{ transform:rotateY(180deg) translateZ(calc(var(--ds) / 2)); }
-.d3 .f2{ transform:rotateY(90deg)  translateZ(calc(var(--ds) / 2)); }
-.d3 .f5{ transform:rotateY(-90deg) translateZ(calc(var(--ds) / 2)); }
-.d3 .f3{ transform:rotateX(90deg)  translateZ(calc(var(--ds) / 2)); }
-.d3 .f4{ transform:rotateX(-90deg) translateZ(calc(var(--ds) / 2)); }
-.d3 i{
-  display:block; border-radius:50%; align-self:center; justify-self:center;
-  width:74%; height:74%;
-  background:var(--piece-ink);
-  box-shadow:inset 0 -1px 1px rgba(0,0,0,.4), 0 1px 0 rgba(255,255,255,.2);
-}
-.d3 i.a{ grid-area:1/1; } .d3 i.b{ grid-area:1/3; }
-.d3 i.c{ grid-area:2/1; } .d3 i.d{ grid-area:2/2; } .d3 i.e{ grid-area:2/3; }
-.d3 i.f_{ grid-area:3/1; } .d3 i.g{ grid-area:3/3; }
 
-/* ---------------- the tray ---------------- */
-/* the wall that keeps the borne-off checkers in their own compartment */
-.ndiv{
-  flex:none; width:var(--dvW, 14px); align-self:stretch;
-  position:relative; z-index:4;
-  background:
-    linear-gradient(90deg, rgba(255,255,255,.13) 0 10%, rgba(0,0,0,0) 34%,
-                    rgba(0,0,0,0) 66%, rgba(0,0,0,.40) 100%),
-    linear-gradient(90deg, var(--wal-lo), var(--wal-hi) 42%, var(--wal) 68%, var(--wal-lo));
-  box-shadow:
-    inset 0 2px 0 rgba(255,255,255,.18),
-    inset 0 -2px 3px rgba(0,0,0,.45),
-    -6px 0 11px rgba(0,0,0,.55),                /* back onto the field */
-    4px 0 8px rgba(0,0,0,.45);                  /* and down into the tray */
-}
+/* ---------------- the trays ----------------
+   One at each end, because the case is two equal leaves and shuts. The right
+   hand one is where checkers are borne off to; the other is the other leaf's. */
+.ndiv{ flex:none; width:var(--dvW, 14px); align-self:stretch; }
 .ntray{
   flex:none; width:var(--trayW); align-self:stretch;
   display:flex; flex-direction:column; justify-content:space-between;
-  padding:3px; gap:3px;
   position:relative;
-  background:
-    radial-gradient(120% 60% at 50% 0%, rgba(0,0,0,.35), rgba(0,0,0,0) 55%),
-    linear-gradient(90deg, var(--wal-edge), var(--wal-lo) 55%, var(--wal-edge));
-  box-shadow:inset 5px 0 9px -2px rgba(0,0,0,.6), inset -3px 0 7px -2px rgba(0,0,0,.5),
-             inset 0 7px 12px -4px rgba(0,0,0,.55), inset 0 -7px 12px -4px rgba(0,0,0,.45),
-             inset 0 0 0 1px rgba(201,164,90,.10);
 }
 .ntray .half{ flex:1 1 0; display:flex; flex-direction:column; align-items:center;
-  justify-content:flex-start; gap:1px; min-height:0; }
+  justify-content:flex-start; min-height:0; padding:4% 0; }
 /* the cross-piece: one player's borne-off checkers above it, the other's below */
-.tdiv{
-  flex:none; height:var(--dvW, 14px); align-self:stretch; position:relative; z-index:2;
-  border-radius:1px;
-  background:
-    linear-gradient(180deg, rgba(255,255,255,.14) 0 14%, rgba(0,0,0,0) 40%,
-                    rgba(0,0,0,0) 62%, rgba(0,0,0,.44) 100%),
-    linear-gradient(180deg, var(--wal-lo), var(--wal-hi) 40%, var(--wal) 66%, var(--wal-lo));
-  box-shadow:
-    inset 0 1px 0 rgba(255,255,255,.22),
-    0 -5px 9px rgba(0,0,0,.50),                 /* what it throws up the tray */
-    0 5px 9px rgba(0,0,0,.50);                  /* and down it */
-}
+.tdiv{ flex:none; height:var(--dvW, 14px); align-self:stretch; }
 .ntray .half.bottom{ justify-content:flex-end; }
-.ntray .off{ width:100%; height:calc(var(--cd) * .28); border-radius:2px; flex:none;
-  box-shadow:0 0 0 1px rgba(0,0,0,.45), 0 1px 0 rgba(0,0,0,.5),
-             0 2px 4px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.35); }
-.ntray .off.w{ background:linear-gradient(180deg, var(--ivory), var(--ivory-lo)); }
-.ntray .off.b{ background:linear-gradient(180deg, var(--wine-hi), var(--wine-lo)); }
-.ntray.can{ box-shadow:inset 0 0 0 1px var(--br-hi); }
+/* put away standing on edge, packed the way they are in a real case */
+.ntray .off{
+  flex:none; width:92%; height:calc(var(--rowH) * .061);
+  background:var(--piece) center / 100% 118% no-repeat;
+  filter:drop-shadow(0 2px 1px rgba(0,0,0,.5));
+}
+.ntray .off.w{ --piece:url(../art/off-w.webp); }
+.ntray .off.b{ --piece:url(../art/off-b.webp); }
+.ntray.can{ box-shadow:inset 0 0 0 2px var(--br-hi), inset 0 0 16px rgba(236,207,144,.5); cursor:pointer; }
 
 /* =====================================================================
-   დამკა — the same wood, the same wine and ivory
+   დამკა — the same wood, the same checkers
    ===================================================================== */
+.boardFrame.flat{ --over:-.541%; --tall:101.515%; --art:url(../art/damka.webp); }
 .dboard{
   display:grid; grid-template-columns:repeat(8, var(--sqz)); grid-template-rows:repeat(8, var(--sqz));
-  border-radius:2px; overflow:hidden;
-  box-shadow:inset 0 0 0 1px rgba(0,0,0,.6);
 }
 .dsq{ position:relative; }
-.dsq.light{ background:linear-gradient(158deg, var(--ivory-hi), var(--ivory-lo)); }
-.dsq.dark{
-  background:
-    repeating-linear-gradient(88deg, rgba(0,0,0,.10) 0 1px, rgba(255,255,255,.03) 1px 4px,
-                              rgba(0,0,0,0) 4px 10px),
-    linear-gradient(158deg, var(--wal-hi), var(--wal) 60%, var(--wal-lo));
-}
+.dsq.can{ cursor:pointer; }
 .dsq.can::after{
-  content:""; position:absolute; left:38%; top:38%; width:24%; height:24%;
-  border-radius:50%; background:var(--br-hi); box-shadow:0 0 4px rgba(236,207,144,.5);
+  content:""; position:absolute; left:34%; top:34%; width:32%; height:32%;
+  border-radius:50%; background:radial-gradient(circle at 38% 32%, #ffeebb, var(--br) 70%);
+  box-shadow:0 1px 3px rgba(0,0,0,.6), 0 0 9px rgba(236,207,144,.7);
 }
-.dsq.from{ box-shadow:inset 0 0 0 2px var(--br-hi); }
-.dsq.last{ box-shadow:inset 0 0 0 1px rgba(201,164,90,.5); }
-/* The same piece as a ნარდი checker, at a draughts size: a turned disc with a
-   real edge, a band of brass round the rim, and the light coming from the same
-   corner. One game should not be made of different stuff from the next. */
+.dsq.from{ box-shadow:inset 0 0 0 2.5px var(--br-hi), inset 0 0 12px rgba(236,207,144,.45); }
+.dsq.last .pc{ --ring:0 0 0 1.5px rgba(236,207,144,.85), 0 0 6px rgba(236,207,144,.4); }
+.dsq.from .pc{ --ring:0 0 0 2.5px var(--br-hi), 0 0 10px rgba(236,207,144,.75); }
 .pc{
-  position:absolute; left:10%; top:10%; width:80%; height:80%; border-radius:50%;
-  display:grid; place-items:center;
-  font:700 calc(var(--sqz) * .34)/1 var(--font-ui);
-  box-shadow:
-    0 0 0 1px rgba(0,0,0,.5),
-    0 1px 0 rgba(0,0,0,.40), 0 2px 0 rgba(0,0,0,.32),
-    0 3px 0 rgba(0,0,0,.22),
-    0 5px 8px rgba(0,0,0,.55), 0 9px 14px rgba(0,0,0,.35),
-    inset 0 2px 2px rgba(255,255,255,.42),
-    inset 0 -3px 4px rgba(0,0,0,.34);
+  --dia:calc(var(--sqz) * .84);
+  position:absolute; left:8%; top:5%; width:84%; height:84%;
 }
-/* the band of brass let into the rim */
-.pc::before{
-  content:""; position:absolute; inset:8%; border-radius:50%;
-  box-shadow:0 0 0 max(1px, calc(var(--sqz) * .028)) rgba(201,164,90,.85),
-             inset 0 1px 1px rgba(0,0,0,.3);
-}
-.pc.w{ background:radial-gradient(circle at 36% 28%, var(--ivory-hi), var(--ivory) 58%, var(--ivory-lo));
-       --mark:var(--ivory-ink); }
-.pc.b{ background:radial-gradient(circle at 36% 28%, var(--wine-hi), var(--wine) 58%, var(--wine-lo));
-       --mark:var(--br-hi); }
-/* A crowned piece wears a crown, drawn — not a star out of the font, which is
-   whatever shape the phone happens to have for it. */
-.pc.queen::after{
-  content:""; position:absolute; inset:24% 20%;
-  background:var(--mark); opacity:.82;
-  -webkit-mask:var(--ornCrown) no-repeat center / contain;
-  mask:var(--ornCrown) no-repeat center / contain;
-}
-.pc.doomed{ opacity:.4; }
+/* a crowned piece is the same piece with a crown struck in it */
+.pc.w.queen{ --piece:url(../art/chk-wk.webp); }
+.pc.b.queen{ --piece:url(../art/chk-bk.webp); }
+/* taken, but it stays where it is until the jump is over: that is the rule */
+.pc.doomed{ filter:brightness(.5) saturate(.6); }
 
 /* =====================================================================
    narrow screens
@@ -898,7 +586,7 @@ svg.grain{
    Not the inlay lit up — that is what a point you can PLAY looks like, and
    the difference matters: `can` and `from` are things to act on, this is
    something to read. So the mark goes on the wood AROUND the point, with a
-   brass bar across the inner end where it stays visible however many
+   brass diamond at the inner end where it stays visible however many
    checkers are stacked on it.
 
    It pulses three times and then stops. Something that never stops moving on
@@ -911,33 +599,29 @@ svg.grain{
   animation:lastPulse 2.2s ease-in-out 3;
 }
 .npt.lastMove::after{
-  content:""; position:absolute; left:16%; right:16%; bottom:2.5%; height:0;
+  content:""; position:absolute; left:50%; bottom:5%; width:9px; height:9px; margin-left:-4.5px;
   z-index:2; pointer-events:none;
-  border-top:2.5px solid var(--br-hi);
-  box-shadow:0 0 7px rgba(236,207,144,.7);
+  /* a diamond of brass, cut like the ones in the rail, at the tip of the point */
+  background:linear-gradient(135deg, #fff0c4, var(--br-hi) 45%, var(--br-lo)); transform:rotate(45deg);
+  box-shadow:0 1px 2px rgba(0,0,0,.6), 0 0 7px rgba(236,207,144,.7);
   animation:lastPulse 2.2s ease-in-out 3;
 }
 /* the near half is the far half turned over, so its inner end is the top */
-.nrow.nbot .npt.lastMove::after{ bottom:auto; top:2.5%; }
+.nrow.nbot .npt.lastMove::after{ bottom:auto; top:5%; }
 /* The top checker of a marked point wears the mark too, and that is what
    carries it: the ground behind a point is mostly covered by the checkers
    standing on it, so on a full point there would be almost nothing to see.
-   A point emptied by the move keeps only the bar, which is why the bar is at
+   A point emptied by the move keeps only the diamond, which is why that is at
    the inner end — clear of the stack however high it is. */
-.npt.lastMove .chk:last-child{
-  box-shadow:0 0 0 1.5px rgba(236,207,144,.8), 0 0 6px rgba(236,207,144,.4),
-             0 2px 3px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.22);
-}
+.npt.lastMove .chk:last-child{ --ring:0 0 0 1.5px rgba(236,207,144,.8), 0 0 6px rgba(236,207,144,.4); }
 /* except when it is one of yours in your hand — that is a live choice, and a
    live choice always wins over a note about what already happened */
 .npt.lastMove.from .chk:last-child, .npt.lastMove.pick .chk:last-child{
-  box-shadow:0 0 0 2px var(--br-hi), 0 0 8px rgba(236,207,144,.55),
-             0 2px 3px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.25);
+  --ring:0 0 0 2.5px var(--br-hi), 0 0 9px rgba(236,207,144,.7);
 }
 
 /* the point and its checkers stay above the ground: it is a mark, not a veil */
-.npt.lastMove .tri, .npt.lastMove .chk{ position:relative; z-index:1; }
-.npt.lastMove .tri{ position:absolute; }   /* except the inlay, which is placed */
+.npt.lastMove .tri, .npt.lastMove .chk{ z-index:1; }
 
 /* A square is flat, so the same idea is simply a wash across it. It has to be
    told apart from `.from` (a two-pixel brass inset) and `.last` (a one-pixel
@@ -951,9 +635,7 @@ svg.grain{
 }
 .dsq.lastMove .pc{ z-index:1; }
 /* the man who arrived carries it as well, the same as a ნარდი checker does */
-.dsq.lastMove .pc{ box-shadow:0 0 0 1.5px rgba(236,207,144,.75), 0 2px 4px rgba(0,0,0,.5); }
-/* but a live choice always wins over a note about what already happened */
-.dsq.lastMove.from .pc, .dsq.lastMove.last .pc{ box-shadow:0 2px 4px rgba(0,0,0,.5); }
+.dsq.lastMove .pc{ --ring:0 0 0 1.5px rgba(236,207,144,.75); }
 
 @keyframes lastPulse{ 0%,100%{ opacity:.5; } 50%{ opacity:1; } }
 @media (prefers-reduced-motion:reduce){

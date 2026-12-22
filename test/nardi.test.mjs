@@ -788,13 +788,110 @@ test("positions with exactly one legal move really do come up", () => {
   assert.ok(found, "four hundred games and never once a forced move");
 });
 
+/* ---- forced, one die at a time ----
+   Reported from a real game: with a six that only one checker could take and an
+   ace that several could, nothing happened until the player tapped the six. */
+function set(variant, mine, theirs, dice, off = [0, 0]) {
+  const g = N.newGame({ variant, target: 1 });
+  g.pts = g.pts.map(() => 0);
+  for (const [i, n] of mine) g.pts[N.pointAt(g, 0, i)] = n;
+  for (const [i, n] of theirs) g.pts[N.pointAt(g, 0, i)] = -n;
+  g.off = off; g.bar = [0, 0]; g.side = 0; g.phase = "move";
+  g.dice = dice.slice(); g.left = dice.slice();
+  return g;
+}
+
+test("two dice that can only end one way are not a choice", () => {
+  // the board from the screenshot: two and two at home, a five and a four
+  const g = set("short", [[20, 2], [21, 2]], [[0, 7], [2, 8]], [4, 5], [11, 0]);
+  assert.ok(N.legalMoves(g).length > 1, "there is only one move, so this proves nothing");
+  const a = N.forcedMove(g);
+  assert.deepEqual(a, { from: 20, die: 5 });
+  N.move(g, a.from, a.die, true);
+  const b = N.forcedMove(g);
+  assert.equal(b.die, 4);
+  N.move(g, b.from, b.die, true);
+  assert.ok(N.turnOver(g));
+});
+
+test("the six that has one home plays itself and the ace is left to the player", () => {
+  // the six is walled off for everything but the checker on 10
+  const g = set("short", [[10, 1], [2, 2], [18, 12]], [[8, 2], [9, 2]], [6, 1]);
+  assert.deepEqual(N.forcedMove(g), { from: 10, die: 6 });
+  N.move(g, 10, 6, true);
+  assert.ok(N.legalMoves(g).length > 1);
+  assert.equal(N.forcedMove(g), null, "it took the ace as well");
+});
+
+test("a six that the ace could still open up is a choice, and waits", () => {
+  // from 2 the six is shut, from 3 it is open: ace first is a real plan
+  const g = set("short", [[10, 1], [2, 2], [18, 12]], [[8, 2]], [6, 1]);
+  assert.equal(N.legalMoves(g).filter((m) => m.die === 6).length, 1);
+  assert.equal(N.forcedMove(g), null, "it spent a six the player had two uses for");
+});
+
+test("a forced move never costs the player an ending", () => {
+  const ends = (g) => {
+    const out = new Set();
+    (function walk(h) {
+      const ms = h.phase === "move" && h.side === g.side ? N.legalMoves(h) : [];
+      if (!ms.length) { out.add(h.pts + "|" + h.bar + "|" + h.off); return; }
+      for (const m of ms) { const c = JSON.parse(JSON.stringify(h)); N.move(c, m.from, m.die, true); walk(c); }
+    })(JSON.parse(JSON.stringify(g)));
+    return out;
+  };
+  let forced = 0, partial = 0;
+  for (let k = 0; k < 60; k++) {
+    const g = N.newGame({ variant: k % 2 ? "short" : "long", target: 1 });
+    for (let t = 0; t < 400 && (g.phase === "roll" || g.phase === "move"); t++) {
+      if (g.phase === "roll") { N.roll(g); continue; }
+      const ms = N.legalMoves(g);
+      if (!ms.length) { N.endTurn(g); continue; }
+      const was = JSON.stringify(g), f = N.forcedMove(g);
+      assert.equal(JSON.stringify(g), was, "asking the question moved a checker");
+      if (g.left.length === 2) {
+        const all = ends(g);
+        const free = ms.some((m) => {
+          const c = JSON.parse(was); N.move(c, m.from, m.die, true);
+          return ends(c).size === all.size;
+        });
+        assert.equal(!!f, free || ms.length === 1);
+        if (f) {
+          forced++; if (ms.length > 1) partial++;
+          const c = JSON.parse(was); N.move(c, f.from, f.die, true);
+          assert.deepEqual([...ends(c)].sort(), [...all].sort());
+        }
+      }
+      const m = ms[Math.floor(Math.random() * ms.length)];
+      N.move(g, m.from, m.die);
+    }
+  }
+  assert.ok(forced > 20 && partial > 5, `only ${forced} forced, ${partial} of them beside other moves`);
+});
+
+test("taking a move back does not hand it straight to the autoplay", () => {
+  const html = readFileSync(new URL("../public/nardi.html", import.meta.url), "utf8");
+  const src = readFileSync(new URL("../server.js", import.meta.url), "utf8");
+  assert.match(html, /do h = hist\.pop\(\); while \(h\.forced\)/);
+  assert.match(src, /do h = room\.nHist\.pop\(\); while \(h\.forced\)/);
+});
+
+test("the computer's throw is seen before it is played", () => {
+  const html = readFileSync(new URL("../public/nardi.html", import.meta.url), "utf8");
+  assert.match(html, /if \(thinking === g\) return;/, "a second wake-up would play dice still in the air");
+  const at = html.indexOf("async function cpuPlays");
+  const body = html.slice(at, html.indexOf("Nardi.bestTurn(g)", at));
+  assert.match(body, /await sleep\(DICE_LOOK\)/, "it plays the moment they land");
+  assert.ok(+html.match(/const DICE_LOOK = (\d+)/)[1] >= 800);
+});
+
 test("the screen plays a forced move itself, and keeps doing so", () => {
   const html = readFileSync(new URL("../public/nardi.html", import.meta.url), "utf8");
   assert.match(html, /function playForced\(\)/, "a forced move still waits to be tapped");
   const at = html.indexOf("function playForced()");
   const body = html.slice(at, html.indexOf("\n  }", at));
-  assert.match(body, /Nardi\.legalMoves\(g\)/, "it does not ask what is legal");
-  assert.match(body, /only\.length !== 1/, "it plays when there was a choice to make");
+  assert.match(body, /Nardi\.forcedMove\(g\)/, "it does not ask the engine what is forced");
+  assert.match(body, /if \(!only\) return false/, "it plays when there was a choice to make");
   assert.match(body, /forcedKey/, "nothing stops it firing twice on one drawing");
   // ...and it is actually wired into the one place every path goes through
   /* A chain, and it has grown: the computer being nudged when nothing else

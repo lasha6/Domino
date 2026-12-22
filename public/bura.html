@@ -19,9 +19,11 @@
   <link rel="stylesheet" href="css/base.css" />
   <link rel="stylesheet" href="css/table.css" />
   <link rel="stylesheet" href="css/cards.css" />
+  <link rel="stylesheet" href="css/ui.css" />
   <script src="js/progress.js"></script>
   <script src="js/theme.js"></script>
   <script src="js/i18n.js"></script>
+  <script src="js/ui.js"></script>
   <script src="js/viewport.js"></script>
   <script src="js/fullscreen.js"></script>
 </head>
@@ -38,7 +40,7 @@
       </div>
       <div class="barEnd right">
       <button class="back sndBtn" id="sndBtn" onclick="toggleSound()" title="ხმა">🔊</button>
-      <button class="newgame" onclick="startMatch()">ახალი თამაში</button></div>
+      <button class="newgame" onclick="startMatch()" title="ახალი თამაში">🔄 <span class="lbl">ახალი თამაში</span></button></div>
     </div>
 
     <div class="statusrow">
@@ -77,6 +79,8 @@
 
   <script src="js/foes.js"></script>
   <script src="js/bura.js"></script>
+  <script src="js/motion.js"></script>
+  <script src="js/cards.js"></script>
   <script src="js/sound.js"></script>
   <script src="js/haptic.js"></script>
   <script src="js/turnring.js"></script>
@@ -110,33 +114,8 @@
     function setMsg(m){ document.getElementById("msg").innerHTML = m; }
 
     /* ---------------- drawing a card ---------------- */
-    const RED = [1, 2];                       // hearts and diamonds
-    function cardEl(card, opts){
-      const d = document.createElement("div");
-      const o = opts || {};
-      d.className = "card " + (RED.includes(card[0]) ? "red" : "black")
-                  + (o.small ? " small" : "") + (o.sel ? " sel" : "") + (o.dim ? " dim" : "");
-      const suit = Bura.SUITS[card[0]];
-      d.innerHTML = '<span class="rank">' + Bura.RANKS[card[1]] + '</span>'
-                  + '<span class="pip">' + suit + '</span>'
-                  + '<span class="big">' + suit + '</span>';
-      return d;
-    }
-    /* The trump card sits face up on the table so everyone can see it, which
-       also tells them nobody is holding it. The moment the deck runs out that
-       stops being true — it is the last card drawn — so the table stops showing
-       the card and shows only what is still true: the suit. */
-    function suitEl(suit, small){
-      const d = document.createElement("div");
-      d.className = "card suitOnly " + (RED.includes(suit) ? "red" : "black") + (small ? " small" : "");
-      d.innerHTML = '<span class="pip">' + Bura.SUITS[suit] + '</span>';
-      return d;
-    }
-    function backEl(small){
-      const d = document.createElement("div");
-      d.className = "card back" + (small ? " small" : "");
-      return d;
-    }
+    const { cardEl, suitEl, backEl } = Cards.deck(Bura);     // js/cards.js, for every table
+    if (window.Sound) Sound.use("card");
 
     /* ---------------- the whole screen ---------------- */
     function render(){
@@ -167,7 +146,7 @@
       /* Who is on the other side and what they are holding. Whose move it
          is is the plate being lit, not a sentence about it. */
       Foes.paint(document.getElementById("ophand"), [{
-        name: "კომპიუტერი", count: g.hands[1].length,
+        name: window.I18N ? I18N.t("კომპიუტერი") : "კომპიუტერი", count: g.hands[1].length,
         turn: g.phase === "play" && g.turn === 1,
       }]);
 
@@ -182,6 +161,13 @@
         el.onclick = () => pick(i);
         mh.appendChild(el);
       });
+      /* and what changed since the last drawing is carried there, not swapped */
+      Cards.carry("bura", {
+        hand: mh, trick: document.getElementById("trick"), trump: document.getElementById("trumpBox"),
+        pack: document.getElementById("trumpBox"),
+        whose: (el) => seatSpot(el.closest(".trickRow").dataset.seat),
+        winner: () => seatSpot(tookSeat),
+      });
 
       paintBar();
     }
@@ -195,6 +181,9 @@
        three-card game a card thrown away is thrown FACE DOWN, so the other
        player never learns what it was. In the five-card game everything is
        face up. */
+    let tookSeat = null;       // who the trick on the table goes to
+    const seatSpot = (seat) => +seat === 0 ? document.getElementById("myhand")
+      : document.querySelector("#ophand .fan") || document.getElementById("ophand");
     let lastTrick = null;      // { led, leadSeat, ans, took, hidden }
 
     function paintTrick(){
@@ -202,8 +191,9 @@
       const lbl = document.getElementById("pileLbl");
       box.innerHTML = "";
 
-      const row = (cards, cls, hidden, openFrom) => {
+      const row = (seat, cards, cls, hidden, openFrom) => {
         const d = document.createElement("div");
+        d.dataset.seat = seat;
         d.className = "trickRow " + cls;
         cards.forEach((c, i) => d.appendChild((hidden && i >= (openFrom || 0)) ? backEl(true) : cardEl(c, { small: true })));
         return d;
@@ -211,14 +201,15 @@
 
       if (g.lead) {
         lbl.textContent = g.lead.seat === 0 ? "შენ ჩამოხვედი" : "კომპიუტერი ჩამოვიდა";
-        box.appendChild(row(g.lead.cards, "led"));
+        box.appendChild(row(g.lead.seat, g.lead.cards, "led"));
         return;
       }
       if (lastTrick) {
         const l = lastTrick;
+        tookSeat = l.took;
         lbl.textContent = l.took === 0 ? "ხელი შენ აიღე" : "ხელი კომპიუტერმა აიღო";
-        box.appendChild(row(l.led, "led" + (l.took === l.leadSeat ? " took" : "")));
-        box.appendChild(row(l.ans, "answer" + (l.took !== l.leadSeat ? " took" : ""), l.hidden, l.open));
+        box.appendChild(row(l.leadSeat, l.led, "led" + (l.took === l.leadSeat ? " took" : "")));
+        box.appendChild(row(1 - l.leadSeat, l.ans, "answer" + (l.took !== l.leadSeat ? " took" : ""), l.hidden, l.open));
         return;
       }
       lbl.textContent = "მაგიდა";
@@ -312,7 +303,7 @@
       const cards = sel.map((i) => g.hands[0][i]);
       if (!Bura.lead(g, 0, cards)) return toast("ერთი ფერის ქვები აირჩიე");
       sel = []; Sound.play("place");
-      setMsg("ჩამოხვედი " + cards.length + " ქვით");
+      setMsg("ჩამოხვედი " + cards.length + " კარტით");
       render();
       setTimeout(cpuAnswer, PACE.beforeReply);
     }
@@ -331,7 +322,8 @@
       if (took == null) return toast("ზუსტად " + Bura.answerSize(g, 0) + " ქვა");
       recordTrick(led, leadSeat, already.concat(cards), 0, took, already.length);
       sel = [];
-      Sound.play(took === 0 ? "score" : "place");
+      Sound.play("place");
+      if (took === 0) setTimeout(() => Sound.play("score"), 260);
       setMsg(took === 0 ? "<span class='pts'>გაჭერი!</span>" : "ვერ გაიჭერი");
       settleTrick();
     }
@@ -361,7 +353,7 @@
         const cards = Bura.aiLead(g, 1);
         Bura.lead(g, 1, cards);
         Sound.play("place");
-        setMsg("კომპიუტერი ჩამოვიდა " + cards.length + " ქვით");
+        setMsg("კომპიუტერი ჩამოვიდა " + cards.length + " კარტით");
         busy = false; render();
       }, PACE.think);
     }
@@ -373,7 +365,8 @@
         const already = Bura.committed(g, 1);
         const took = Bura.answer(g, 1, cards);
         recordTrick(led, leadSeat, already.concat(cards), 1, took, already.length);
-        Sound.play(took === 1 ? "score" : "place");
+        Sound.play("place");
+        if (took === 1) setTimeout(() => Sound.play("score"), 260);
         setMsg(took === 1 ? "კომპიუტერმა გაჭრა" : "კომპიუტერმა ვერ გაჭრა");
         settleTrick();
       }, PACE.think);
@@ -421,7 +414,7 @@
       }
       Sound.play(won ? "handWin" : "handLose");
       show(title, text, "შემდეგი რაუნდი", () => {
-        Bura.nextRound(g); sel = []; lastTrick = null; hide(); render();
+        Bura.nextRound(g); sel = []; lastTrick = null; hide(); Motion.forget("bura"); Sound.play("shuffle"); render();
         if (g.turn === 1) setTimeout(cpuLead, PACE.beforeLead); else setMsg("");
       });
     }
@@ -438,7 +431,7 @@
     function startMatch(){
       g = Bura.newGame({ variant: VARIANT, target: TARGET, openMalutka: OPEN });
       sel = []; busy = false; lastTrick = null;
-      hide(); render();
+      hide(); if (window.Motion) Motion.forget("bura"); Sound.play("shuffle"); render();
       setMsg(g.turn === 0 ? "" : "კომპიუტერი იწყებს");
       if (g.turn === 1) setTimeout(cpuLead, PACE.beforeLead);
     }

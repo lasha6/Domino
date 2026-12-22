@@ -29,6 +29,7 @@
   const seen = (id) => !!read()[id];
   const mark = (id) => { const o = read(); o[id] = 1; write(o); };
 
+  let timer = 0;
   let layer = null, showing = null, steps = [], game = "";
 
   function build() {
@@ -70,7 +71,7 @@
       const roomAbove = r.top - 10, roomBelow = innerHeight - r.bottom - 10;
       const above = roomAbove >= h ? true : roomBelow >= h ? false : roomAbove > roomBelow;
       let y = above ? r.top - h - 10 : r.bottom + 10;
-      y = Math.max(6, Math.min(y, innerHeight - h - 6));
+      y = Math.max(50, Math.min(y, innerHeight - h - 6));
       b.style.left = x + "px";
       b.style.top = y + "px";
       b.classList.toggle("below", !above);
@@ -85,7 +86,11 @@
 
     showing = b;
     requestAnimationFrame(() => b.classList.add("in"));
-    b.addEventListener("click", close);
+    /* It says its piece and goes. The first tap anywhere puts it away too, and
+       that tap still does what it was meant to: a hint is never in the way. */
+    clearTimeout(timer);
+    timer = setTimeout(close, 7000);
+    document.addEventListener("pointerdown", close, { capture: true, once: true });
     return b;
   }
 
@@ -93,6 +98,7 @@
      nothing at all once the three are gone. */
   function check(st) {
     if (showing || !steps.length) return;
+    if (document.querySelector(".overlay.show, .vsWrap.show")) return;   // not over a window
     for (const step of steps) {
       const id = game + ":" + step.key;
       if (seen(id)) continue;

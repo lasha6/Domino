@@ -86,7 +86,26 @@
 
   // one jump from a square, as {to, over}; `skip` is what has already been
   // captured this move and may not be jumped again
+  /* A queen that takes and could go on taking from one of the squares beyond
+     has to stop on such a square — she may not choose to land where the capture
+     ends. Asked of the board as it will stand: she has left her square, and
+     what she has just jumped is still there and may not be jumped again. */
   function jumpsFrom(g, s, skip) {
+    const all = rawJumps(g, s, skip);
+    if (all.length < 2 || kindOf(at(g, rowOf(s), colOf(s))) !== QUEEN) return all;
+    const goesOn = (j) => {
+      const was = g.cells;
+      const v = was[s];
+      g.cells = was.slice();
+      g.cells[s] = 0; g.cells[j.to] = v;
+      const more = rawJumps(g, j.to, (skip || []).concat(j.over)).length > 0;
+      g.cells = was;
+      return more;
+    };
+    const on = all.map(goesOn);
+    return all.filter((j, i) => on[i] || !all.some((k, m) => k.over === j.over && on[m]));
+  }
+  function rawJumps(g, s, skip) {
     const v = at(g, rowOf(s), colOf(s));
     const side = sideOf(v);
     if (side === null) return [];

@@ -19,9 +19,11 @@
   <link rel="stylesheet" href="css/base.css" />
   <link rel="stylesheet" href="css/table.css" />
   <link rel="stylesheet" href="css/board.css" />
+  <link rel="stylesheet" href="css/ui.css" />
   <script src="js/progress.js"></script>
   <script src="js/theme.js"></script>
   <script src="js/i18n.js"></script>
+  <script src="js/ui.js"></script>
   <script src="js/viewport.js"></script>
   <script src="js/fullscreen.js"></script>
 </head>
@@ -54,11 +56,11 @@
           <span class="rank" id="themLevel"></span></span>
       </div>
       <button class="back sndBtn" id="sndBtn" onclick="toggleSound()" title="ხმა"></button>
-      <button class="newgame" onclick="startGame()">ახალი თამაში</button></div>
+      <button class="newgame" onclick="startGame()" title="ახალი თამაში"><i data-ic="turn"></i> <span class="lbl">ახალი თამაში</span></button></div>
     </div>
 
     <div class="boardWrap">
-      <div class="boardFrame" id="frame">
+      <div class="boardFrame flat" id="frame">
         <div class="dboard" id="board"></div>
       </div>
     </div>
@@ -86,7 +88,7 @@
     </div>
   </div>
 
-  <script src="js/woodgrain.js"></script>
+  <script src="js/motion.js"></script>
   <script src="js/versus.js"></script>
   <script src="js/sound.js"></script>
   <script src="js/haptic.js"></script>
@@ -122,6 +124,7 @@
   const P = new URLSearchParams(location.search);
   const MODE = ["quick", "friend", "join", "rejoin"].includes(P.get("mode")) ? P.get("mode") : "cpu";
   const ONLINE = MODE !== "cpu";
+  if (ONLINE) document.body.classList.add("isOnline");
   const DEPTH = 4;
   let ME = 0, CPU = 1;
   let g = null, picked = null, busy = false;
@@ -133,9 +136,9 @@
     return t;
   })();
 
+  Sound.use("wood");
+
   function build() {
-    const fr = document.getElementById("frame");
-    if (window.Wood && fr && !fr.querySelector("svg.grain")) Wood.fill(fr, "wgCase");
     const b = document.getElementById("board");
     b.innerHTML = "";
     /* Row 7 at the top, row 0 at the bottom, so white plays up the screen —
@@ -159,9 +162,12 @@
     const wrap = document.querySelector(".boardWrap");
     const availW = wrap.clientWidth - 4, availH = wrap.clientHeight - 4;
     if (availW < 40 || availH < 40) return;
-    const pad = 8;
-    const sq = Math.floor(Math.min(availW - pad * 2, availH - pad * 2) / Damka.SIZE);
-    document.getElementById("frame").style.setProperty("--frameP", pad + "px");
+    /* The board is a picture: eight squares and a rail .62 of a square wide, as
+       tools/blender/boards.py made it, and a sliver more for its near edge. */
+    const sq = Math.floor(Math.min(availW / 9.24, availH / 9.46) * 2) / 2;
+    const fr = document.getElementById("frame");
+    fr.style.setProperty("--frameP", sq * .62 + "px");
+    fr.style.setProperty("--frameS", sq * .62 + "px");
     document.getElementById("board").style.setProperty("--sqz", sq + "px");
   }
 
@@ -280,12 +286,31 @@
       el.appendChild(p);
     });
 
+    carry();
+
     document.getElementById("myCount").textContent = Damka.count(g, ME);
     document.getElementById("cpuCount").textContent = Damka.count(g, CPU);
     document.getElementById("turnDot").className = "dot " + (g.side === 0 ? "w" : "b");
     document.getElementById("turnName").textContent =
       g.phase === "over" ? "თამაში დასრულდა" : g.side === ME ? "შენი სვლა" : "კომპიუტერი";
     highlight();
+  }
+
+  /* Pieces travel (js/motion.js): which one moved is what comes out of comparing
+     two boards. A taken piece has nowhere to turn up, so it is lifted off. */
+  function carry() {
+    if (!window.Motion) return;
+    const b = document.getElementById("board");
+    Motion.sync("damka", {
+      still: b.classList.contains("dealing"),
+      parts: [{ root: b, sel: ".pc", slot: (el) => el.parentNode.dataset.sq,
+                kind: (el) => (el.classList.contains("w") ? "w" : "b") }],
+      leave: (kind) => {
+        const mine = kind === (ME === 0 ? "b" : "w");
+        const r = Motion.box(document.getElementById(mine ? "seatMe" : "seatThem"));
+        return r.width ? { left: r.left + r.width / 2 - 11, top: r.top + r.height / 2 - 11, width: 22, height: 22 } : null;
+      },
+    });
   }
 
   function highlight() {
@@ -317,9 +342,10 @@
     theirs.clear();
     if (ONLINE) { socket.emit("dMove", { from, to }); picked = null; draw(); return; }
     const was = g.side;
+    const took = Damka.targetsFrom(g, from).some((m) => m.to === to && m.over != null);
     Damka.move(g, from, to);
     picked = null;
-    if (Sound) Sound.play("place");
+    if (Sound) Sound.play(took ? "take" : "place");
     draw();
     if (g.phase === "over") { finish(); return; }
     if (g.side !== was) setTimeout(cpuTurn, 380);
@@ -335,14 +361,14 @@
       const mv = Damka.bestMove(g, DEPTH);
       if (!mv) { busy = false; draw(); return; }
       Damka.move(g, mv.from, mv.to);
-      if (Sound) Sound.play("place");
+      if (Sound) Sound.play(mv.over != null ? "take" : "place");
       draw();
-      setTimeout(step, 400);
+      setTimeout(step, 520);
     })();
   }
 
   function finish() {
-    if (g.winner === null) { show("ფრე", "დიდხანს არავის არაფერი წაუღია."); return; }
+    if (g.winner === null) { showResult("ფრე", "დიდხანს არავის არაფერი წაუღია."); return; }
     const won = g.winner === ME;
     showResult(won ? "მოიგე!" : "წააგე", g.log);
     if (Sound) Sound.play(won ? "win" : "lose");
@@ -399,7 +425,7 @@
      — and it was being read without ever having been written: the card threw
      a ReferenceError the moment a დამკა match ended, and took the result
      screen with it. */
-  let vsShown = false, lastState = null;
+  let vsShown = false, lastState = null, lastBoard = null;
 
   function maybeVersus(st, game, started) {
     if (vsShown || !started || !window.Versus) return;
@@ -431,7 +457,7 @@
       text: "ჭამა სავალდებულოა. ჩვეულებრივი ქვა უკანაც ჭამს, დამკა კი — შორიდან.",
       at: () => document.getElementById("board"),
       when: (st) => st.dphase === "move" && st.side === ME
-                 && !!g && Damka.legalMoves(g).some((m) => m.take != null) },
+                 && !!g && Damka.legalMoves(g).some((m) => m.over != null) },
     { key: "stuck",
       text: "ვისაც სვლა აღარ აქვს, მან წააგო — ქვები რომც ჰქონდეს.",
       at: () => document.getElementById("board"),
@@ -470,6 +496,12 @@
          reading st.side would credit every move to the wrong player and
          throw away every mark the moment it was made. */
       theirs.note(g.cells, st.cells, g.side === ME);
+      // a piece set down is heard, whoever set it down
+      const now = String(st.cells);
+      if (Sound && lastBoard && lastBoard !== now)
+        Sound.play((st.pending || []).length > g.pending.length || st.cells.filter(Boolean).length < g.cells.filter(Boolean).length
+          ? "take" : "place");
+      lastBoard = now;
       g.cells = st.cells.slice();
       g.side = st.side;
       g.mustFrom = st.mustFrom;
@@ -481,7 +513,7 @@
     document.getElementById("waitOverlay").classList.toggle("show", !playing);
     busy = !!st.paused;
     document.getElementById("msg").textContent =
-      st.paused ? "ველოდებით — " + (st.waitingFor || []).join(", ") : (st.log || "");
+      st.paused ? "ველოდებით — " + (st.waitingFor || []).join(", ") : (st.log === "დაიწყო" ? "" : st.log || "");
     opp = { name: st.oppName || "", pic: st.oppPic || null,
             level: st.oppLevel != null ? st.oppLevel : null, bot: !!st.oppBot };
     mine = { name: mine.name, pic: st.myPic || null,

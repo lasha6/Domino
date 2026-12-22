@@ -25,8 +25,7 @@ function accountForEveryCard(g, size) {
   if (g.lead) g.lead.cards.forEach((c) => seen.push(key(c)));
   (g.answers || []).forEach((a) => a.cards.forEach((c) => seen.push(key(c))));
   // a card already led and turned back on is on the table, not in a hand
-  if (g.answerSoFar && !(g.answers || []).some((a) => a.seat === g.answerBy))
-    g.answerSoFar.forEach((c) => seen.push(key(c)));
+  (g.down || []).forEach((cs) => (cs || []).forEach((c) => seen.push(key(c))));
   const set = new Set(seen);
   assert.equal(set.size, seen.length, "a card is in two places at once");
   assert.equal(seen.length, size, `${size} cards accounted for, not ${seen.length}`);

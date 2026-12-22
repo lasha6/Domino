@@ -128,7 +128,14 @@
        the screen, and pointing at that puts the phrase in the corner rather
        than at a player, which looks like a bug rather than like nothing. */
     const r = el && el.getBoundingClientRect ? el.getBoundingClientRect() : null;
-    if (r && r.width > 0 && r.height > 0) {
+    /* My own comes out of the button I pressed: over my hand it would lie on
+       the very buttons I am about to use. */
+    const from = mine && document.querySelector(".emBtn");
+    const f = from && from.getBoundingClientRect();
+    if (f && f.width) {
+      b.style.left = f.right + 8 + "px";
+      b.style.top = Math.min(f.top + 4, innerHeight - b.offsetHeight - 6) + "px";
+    } else if (r && r.width > 0 && r.height > 0) {
       const w = b.offsetWidth;
       let x = r.left + r.width / 2 - w / 2;
       x = Math.max(6, Math.min(x, innerWidth - w - 6));

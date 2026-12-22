@@ -66,5 +66,31 @@
     delete el.dataset.spent;
   }
 
-  global.TurnRing = { set, clear };
+  /* The pill: who is on the clock, and the seconds, in two pieces. In two
+     because they are two things — a small phone keeps the number and lets the
+     words go, and i18n looks up a sentence, which "შენი სვლა · 23" is not. */
+  function pill(el, who, left) {
+    if (!el) return;
+    let w = el.querySelector(".tpWho"), n = el.querySelector(".tpSec");
+    if (!w || !n) {
+      el.textContent = "";
+      w = global.document.createElement("span"); w.className = "tpWho";
+      n = global.document.createElement("b"); n.className = "tpSec";
+      el.append(w, n);
+    }
+    if (w.dataset.said !== who) { w.dataset.said = who; w.textContent = who; }
+    n.textContent = left == null ? "" : left;
+    el.classList.toggle("timed", left != null);
+  }
+
+  /* The server speaks when something happens, not once a second, so between
+     two states a screen counts for itself — from when the state came in, not
+     from when it was last drawn: picking a card up redraws the table. */
+  let heard = null, at = 0;
+  function since(state) {
+    if (state !== heard) { heard = state; at = Date.now(); }
+    return state && state.paused ? 0 : Math.floor((Date.now() - at) / 1000);
+  }
+
+  global.TurnRing = { set, clear, pill, since };
 })(typeof window !== "undefined" ? window : this);

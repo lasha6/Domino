@@ -18,9 +18,11 @@
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
   <link rel="stylesheet" href="css/base.css" />
   <link rel="stylesheet" href="css/table.css" />
+  <link rel="stylesheet" href="css/ui.css" />
   <script src="js/progress.js"></script>
   <script src="js/theme.js"></script>
   <script src="js/i18n.js"></script>
+  <script src="js/ui.js"></script>
   <script src="js/viewport.js"></script>
   <script src="js/fullscreen.js"></script>
 </head>
@@ -38,7 +40,7 @@
       </div>
       <div class="barEnd right">
       <button class="back sndBtn" id="sndBtn" onclick="toggleSound()" title="ხმა">🔊</button>
-      <button class="newgame" onclick="startMatch()">ახალი თამაში</button></div>
+      <button class="newgame" onclick="startMatch()" title="ახალი თამაში">🔄 <span class="lbl">ახალი თამაში</span></button></div>
     </div>
 
     <div class="statusrow">
@@ -75,6 +77,7 @@
 
   <script src="js/foes.js"></script>
   <script src="js/ozi.js"></script>
+  <script src="js/motion.js"></script>
   <script src="js/render.js"></script>
   <script src="js/sound.js"></script>
   <script src="js/haptic.js"></script>
@@ -83,6 +86,7 @@
   <script>
     // tile drawing lives in js/render.js (shared with the online screen)
     const domV = Tiles.domV, backTile = Tiles.backTile;
+    Sound.use("bone");
 
     function paintSoundBtn(){
       document.getElementById("sndBtn").textContent = Sound.muted() ? "🔇" : "🔊";
@@ -91,7 +95,7 @@
     paintSoundBtn();
 
     // ---------- state ----------
-    let g, busy=false, lastWinner=0, dealing=false;
+    let g, busy=false, lastWinner=0;
 
     // score target comes from the room the player picked in the lobby
     const ALLOWED_TARGETS=[75,175,255,355];
@@ -111,7 +115,8 @@
 
     function startRound(firstHand){
       if(!firstHand){ Ozi.deal(g); }
-      g.passes = 0; selIdx = null; dealing = true;   // stagger the hand in
+      g.passes = 0; selIdx = null;
+      Motion.forget("ozi"); Sound.play("wash");       // washed, and dealt out again
       if(firstHand){
         // highest double opens; if somehow no double was dealt, heaviest tile opens
         let hd = Ozi.highestDouble(g.hands);
@@ -210,7 +215,10 @@
     }
     function drawPlayerSlot(i){
       if(!g.boneyard[i] || !Ozi.canDraw(g)) return;
+      if(Ozi.hasMove(g, g.hands[0])) return;     // the one just drawn already fits
       const t = Ozi.drawSlot(g, 0, i);
+      const from = document.querySelector("#slot" + i + " .domino");
+      drawnFrom = from ? Motion.box(from) : null;
       Sound.play("draw");
       render();
       renderBone("player");
@@ -292,7 +300,7 @@
       if(winner===null){
         // blocked: only the side with fewer pips scores (see Ozi.blockResult)
         const r = Ozi.blockResult(g);
-        if(r.draw){ title="ბლოკი — ფრე"; text="ორივეს თანაბარი ქულა დარჩა ("+r.pips[0]+")."; lastWinner=0; }
+        if(r.draw){ title="ბლოკი — ფრე"; text="ორივეს თანაბარი ქულა დარჩა ("+r.pips[0]+")."; lastWinner=g.turn; }
         else {
           winner = r.team;
           g.scores[winner] += r.bonus;
@@ -358,6 +366,16 @@
       Tiles.renderBoard(document.getElementById("board"), g, sel,
         sel ? Ozi.matchingSides(g, sel) : null, onDropClick);
     }
+    /* Where a tile that was not on the table a moment ago has come from: played
+       by the computer, out of its hand; dealt or drawn, out of the middle. */
+    let drawnFrom = null;
+    function comesFrom(tile, slot){
+      if (slot === "hand" && drawnFrom) { const r = drawnFrom; drawnFrom = null; return { rect: r, flip: true }; }
+      const el = slot === "table" ? document.querySelector("#cpuhand .fan") : document.getElementById("board");
+      if (!el) return null;
+      const r = Motion.box(el), h = slot === "table" ? 30 : 60;
+      return { rect: { left: r.left + r.width/2 - h/4, top: r.top + r.height/2 - h/2, width: h/2, height: h }, flip: true };
+    }
     function render(){
       document.getElementById("s0").textContent=g.scores[0];
       document.getElementById("s1").textContent=g.scores[1];
@@ -368,7 +386,7 @@
       /* Who is on the other side, what they are holding, and — by the plate
          being lit rather than by a sentence — whether it is their move. */
       const ch = document.getElementById("cpuhand");
-      Foes.paint(ch, [{ name: "კომპიუტერი",
+      Foes.paint(ch, [{ name: window.I18N ? I18N.t("კომპიუტერი") : "კომპიუტერი",
                         count: revealHand ? 0 : g.hands[1].length,
                         turn: g.turn === 1 && !g.roundOver && !revealHand }]);
       // Once the hand is over the tiles are turned face up: the player is being
@@ -387,11 +405,10 @@
         if(legal) d.classList.add("legal");
         else if(myTurn) d.classList.add("dim");
         if(idx===selIdx && myTurn) d.classList.add("sel");
-        if(dealing){ d.classList.add("deal"); d.style.animationDelay=(idx*55)+"ms"; }
         d.onclick=()=>onTileClick(idx);
         mh.appendChild(d);
       });
-      dealing = false;
+      Tiles.carry("ozi", document.getElementById("board"), mh, comesFrom, true);
     }
 
     startMatch();

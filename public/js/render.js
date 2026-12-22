@@ -26,7 +26,9 @@
     for (let i = 0; i < 9; i++) c += '<span class="pip">' + (p.includes(i) ? "<i></i>" : "") + "</span>";
     return '<div class="dhalf">' + c + "</div>";
   }
-  function domV(x, y) { return '<div class="domino">' + half(x,false) + '<div class="dbar"></div>' + half(y,false) + "</div>"; }
+  // which tile this is, whichever way round it lies, and which end comes first
+  const named = (a, b) => ' data-t="' + Math.min(a, b) + "-" + Math.max(a, b) + '" data-head="' + a + '"';
+  function domV(x, y) { return '<div class="domino"' + named(x, y) + ">" + half(x,false) + '<div class="dbar"></div>' + half(y,false) + "</div>"; }
   function backTile() { return '<div class="domino back">' + half(0,false) + '<div class="dbar"></div>' + half(0,false) + "</div>"; }
 
   // `flip` swaps the halves so the matching pip always faces its neighbour.
@@ -36,7 +38,7 @@
   }
 
   const HW = 52, HH = 26, VW = 26, VH = 52;   // lying / standing tile size
-  const GAP = 3;
+  const GAP = 1;
   const PITCH = VH;          // runs sit exactly one tile-length apart, so a single
                              // turned tile bridges them end to end
   const INSET = (HW - VW) / 2;   // 13 — offset of a run's tile band inside its lane
@@ -165,8 +167,53 @@
     return { lane, cursor, dir };         // where this arm continues
   }
 
-  function buildLayout(board, rows, armPer, sides) {
-    const armSide = sides || { top: +1, bottom: -1 };
+  /* An arm that leaves the spinner, turns, and then runs ALONG the table above
+     or below the chain — which is what people do at a real one when it gets
+     long, because that is where the room is. The board is a wide, short strip:
+     a long arm folded into upright lanes can only ever be as tall as the strip,
+     and it drew the whole table at a third of the size to fit.
+
+     `per` is how many tiles lie in a run before it folds onto the next, always
+     away from the chain. No turn is made on a double or beside one. */
+  function placeArmAlong(boxes, arm, cx, startEdge, dirY, per, side) {
+    const lane = cx - VW / 2 - INSET, n = arm.length;
+    const dbl = (i) => i < n && arm[i][0] === arm[i][1];
+    let i = 0, cursor = startEdge;
+    // out from the spinner, until there is a plain tile to turn with
+    for (; i < n; i++) {
+      if (i > 0 && !dbl(i) && !dbl(i - 1)) break;
+      const w = dbl(i) ? HW : VW, h = dbl(i) ? HH : VH;
+      const y = dirY < 0 ? cursor - GAP - h : cursor + GAP;
+      boxes.push({ e: arm[i], x: dbl(i) ? lane : lane + INSET, y, w, h,
+                   orient: dbl(i) ? "h" : "v", flip: dirY < 0 });
+      cursor = dirY < 0 ? y : y + h;
+    }
+    if (i >= n) return { lane, cursor, dir: dirY };
+
+    let row = dirY < 0 ? cursor - GAP - HH : cursor + GAP;
+    let dir = side, x = side > 0 ? lane + INSET : lane + INSET + VW, inRow = 0, gap = 0;
+    for (; i < n; i++) {
+      if (inRow >= per && i < n - 1 && !dbl(i) && !dbl(i - 1) && !dbl(i + 1)) {
+        const tx = dir > 0 ? x : x - VW;                 // stand it up: the bridge
+        boxes.push({ e: arm[i], x: tx, y: dirY > 0 ? row : row + HH - VH, w: VW, h: VH,
+                     orient: "v", flip: dirY < 0 });
+        row += dirY * PITCH; dir = -dir;
+        x = dir > 0 ? tx : tx + VW; inRow = 0; gap = 0;
+        continue;
+      }
+      const w = dbl(i) ? VW : HW, h = dbl(i) ? VH : HH;
+      const tx = dir > 0 ? x + gap : x - gap - w;
+      boxes.push({ e: arm[i], x: tx, y: dbl(i) ? row - INSET : row, w, h,
+                   orient: dbl(i) ? "v" : "h", flip: dir < 0 });
+      x = dir > 0 ? tx + w : tx; gap = GAP; inRow++;
+    }
+    return { along: true, x, row, dir };
+  }
+
+  const armBy = (boxes, arm, cx, edge, dirY, s) =>
+    (s.along ? placeArmAlong : placeArm)(boxes, arm, cx, edge, dirY, s.per, s.side);
+
+  function layChain(board, rows) {
     const line = board.line;
     if (!line.length) return null;
     const boxes = [];
@@ -175,22 +222,29 @@
       : line.findIndex((e) => e[0] === e[1] && e[0] === board.spinnerVal);
     const endRight = placeLine(boxes, line, rows, spIdx);
     const endLeft = { dir: 1, x: -GAP, row: 0 };   // row 0 always starts at x=0 going right
+    const sb = spIdx < 0 ? null : boxes.find((b) => b.idx === spIdx) || null;
+    if (sb) sb.spinner = true;          // the pivot tile gets its own look
+    return { boxes, endLeft, endRight, sb, inside: spIdx > 0 && spIdx < line.length - 1 };
+  }
+  function layArm(chain, board, which, style) {
+    const boxes = [];
+    if (!chain.sb) return { boxes, tip: null };
+    const sb = chain.sb, up = which === "top";
+    const tip = armBy(boxes, board[which], sb.x + sb.w / 2, up ? sb.y : sb.y + sb.h, up ? -1 : +1, style);
+    boxes.forEach((b) => { b.arm = which; });
+    return { boxes, tip };
+  }
+  const together = (chain, top, bottom) => ({
+    boxes: chain.boxes.concat(top.boxes, bottom.boxes),
+    endLeft: chain.endLeft, endRight: chain.endRight, topTip: top.tip, botTip: bottom.tip,
+  });
 
-    let topTip = null, botTip = null;
-    if (spIdx >= 0) {
-      const sb = boxes.find((b) => b.idx === spIdx);
-      if (sb) {
-        sb.spinner = true;              // the pivot tile gets its own look
-        const cx = sb.x + sb.w / 2;
-        const n0 = boxes.length;
-        topTip = placeArm(boxes, board.top,    cx, sb.y,        -1, armPer, armSide.top);
-        for (let i = n0; i < boxes.length; i++) boxes[i].arm = "top";
-        const n1 = boxes.length;
-        botTip = placeArm(boxes, board.bottom, cx, sb.y + sb.h, +1, armPer, armSide.bottom);
-        for (let i = n1; i < boxes.length; i++) boxes[i].arm = "bottom";
-      }
-    }
-    return { boxes, endLeft, endRight, topTip, botTip };
+  function buildLayout(board, rows, armPer, sides) {
+    const armSide = sides || { top: +1, bottom: -1 };
+    const chain = layChain(board, rows);
+    if (!chain) return null;
+    return together(chain, layArm(chain, board, "top", { per: armPer, side: armSide.top }),
+                           layArm(chain, board, "bottom", { per: armPer, side: armSide.bottom }));
   }
 
   /* ---------- green drop spots ---------- */
@@ -207,6 +261,12 @@
       } else {
         const tip = side === "top" ? L.topTip : L.botTip;
         if (!tip) return;
+        if (tip.along) {
+          const w = selDbl ? VW : HW, h = selDbl ? VH : HH;
+          drops.push({ side, w, h, x: tip.dir > 0 ? tip.x + GAP : tip.x - GAP - w,
+                       y: selDbl ? tip.row - INSET : tip.row });
+          return;
+        }
         const w = selDbl ? HW : VW, h = selDbl ? HH : VH;
         drops.push({ side, w, h,
           x: selDbl ? tip.lane : tip.lane + INSET,
@@ -227,14 +287,17 @@
 
   // A fold combination that makes tiles sit on top of each other is unusable,
   // however big it would draw them.
+  const touching = (a, b) => a.x + a.w - 1 > b.x && b.x + b.w - 1 > a.x &&
+                             a.y + a.h - 1 > b.y && b.y + b.h - 1 > a.y;
   function overlapCount(boxes) {
     let n = 0;
     for (let i = 0; i < boxes.length; i++)
-      for (let j = i + 1; j < boxes.length; j++) {
-        const a = boxes[i], b = boxes[j];
-        if (a.x + a.w - 1 > b.x && b.x + b.w - 1 > a.x &&
-            a.y + a.h - 1 > b.y && b.y + b.h - 1 > a.y) n++;
-      }
+      for (let j = i + 1; j < boxes.length; j++) if (touching(boxes[i], boxes[j])) n++;
+    return n;
+  }
+  function overlapsBetween(as, bs) {
+    let n = 0;
+    for (const a of as) for (const b of bs) if (touching(a, b)) n++;
     return n;
   }
 
@@ -264,33 +327,81 @@
     return n;
   }
 
-  /* Which of the folds to draw. Every arm may fold to either side, and trying
-     both is what lets a long arm fold at all: one direction often runs into the
-     chain where the other has clear space, and the straight, unreadable version
-     used to win by default.
+  /* Two doubles of different runs standing one on the other touch, and read as
+     if one had been played on the other. */
+  function falseJoins(arm) {
+    let n = 0;
+    const two = arm.map((b, i) => ({ b, i })).filter(({ b }) => b.e[0] === b.e[1] && b.orient === "v");
+    two.forEach((p, k) => two.slice(k + 1).forEach((q) => {
+      const near = Math.max(p.b.y, q.b.y) - Math.min(p.b.y + p.b.h, q.b.y + q.b.h);
+      if (q.i - p.i > 1 && near < 4 && Math.abs(p.b.x - q.b.x) < VW - 2) n++;
+    }));
+    return n;
+  }
+
+  /* Every way an arm may lie: straight out, folded into upright lanes, or
+     turned to run along the table — each to either side. In order of how plain
+     they look, because the earlier one wins when the tiles come out as big. */
+  const ARM_STYLES = [];
+  [99].concat(ARM_FOLDS.slice(1, 3)).forEach((per) => [+1, -1].forEach((side) => ARM_STYLES.push({ per, side })));
+  [99, 8, 6, 4, 3, 2].forEach((per) => [+1, -1].forEach((side) => ARM_STYLES.push({ per, side, along: true })));
+  ARM_FOLDS.slice(3).forEach((per) => [+1, -1].forEach((side) => ARM_STYLES.push({ per, side })));
+
+  /* Which of the folds to draw. The two arms choose separately: one is often
+     long while the other has not started.
 
      This is the whole rule for picking a layout and it lives here only — a
      screen, or a test, that worked it out again would quietly drift from what
-     the player actually sees. */
-  function chooseLayout(board, availW, availH, sides, selDbl) {
+     the player actually sees.
+
+     Room is kept at every open end whether or not a tile is in the player's
+     hand. It used to be made only when one was picked up, so the whole table
+     shrank and shifted under the finger that had just chosen where to look.
+     `before` is the fold on the screen now; it is kept unless another draws the
+     tiles clearly bigger, for the same reason. */
+  function chooseLayout(board, availW, availH, sides, selDbl, before) {
     let best = null;
-    for (const armPer of ARM_FOLDS) {
-      for (const top of [+1, -1]) {
-        for (const bottom of [-1, +1]) {
-          for (let rows = 1; rows <= MAX_ROWS; rows++) {
-            const L = buildLayout(board, rows, armPer, { top, bottom });
-            if (!L) continue;
-            const all = L.boxes.concat(dropBoxes(L, sides, selDbl));
-            const bb = bounds(all);
-            const scale = Math.min(MAXSCALE, availW / bb.w, availH / bb.h);
-            // Overlaps are disqualifying. An awkward corner is a real cost —
-            // heavy enough that a tighter fold has to earn it, not just tie.
-            const rank = scale - overlapCount(L.boxes) * 100 - awkwardCorners(L.boxes) * 0.25;
-            if (!best || rank > best.rank + 0.001) best = { L, bb, scale, all, rank, armPer };
-            if (rows >= board.line.length) break;
-          }
-        }
+    for (let rows = 1; rows <= MAX_ROWS; rows++) {
+      const chain = layChain(board, rows);
+      if (!chain) return null;
+      const open = ["left", "right"];
+      if (chain.sb && (chain.inside || board.top.length || board.bottom.length)) open.push("top", "bottom");
+      const own = overlapCount(chain.boxes) * 100;
+      const arms = (which) => {
+        const long = board[which].length;
+        return ARM_STYLES.filter((st, i) => i === 0 || long > 1 || (long && !st.along && st.per > 1))
+          .map((st) => {
+            const a = layArm(chain, board, which, st);
+            a.style = ARM_STYLES.indexOf(st);
+            a.joins = falseJoins(a.boxes);
+            a.bad = overlapCount(a.boxes) + overlapsBetween(a.boxes, chain.boxes);
+            return a;
+          })
+          .sort((a, b) => a.bad - b.bad || a.style - b.style)
+          .filter((a, i, all) => a.bad === all[0].bad);     // the clean ones, if there are any
+      };
+      const tops = arms("top"), bottoms = arms("bottom");
+      for (const top of tops) for (const bottom of bottoms) {
+        const L = together(chain, top, bottom);
+        const spots = dropBoxes(L, open, false), wide = dropBoxes(L, open, true);
+        const bb = bounds(L.boxes.concat(spots, wide));
+        const scale = Math.min(MAXSCALE, availW / bb.w, availH / bb.h);
+        const key = rows + "/" + top.style + "/" + bottom.style;
+        const keep = before === key ? 1.12 : 1;
+        // cannot beat what we have, whatever else is wrong with it
+        if (best && scale * keep <= best.rank) continue;
+        /* Tiles on top of each other are disqualifying. An awkward corner, or
+           an open end with no room to play at, is a real cost measured in tile
+           size: a tighter fold has to earn it — but it must never be worth
+           drawing the whole table too small to read, which it once was. */
+        const over = (own ? own : 0) + (top.bad + bottom.bad + overlapsBetween(top.boxes, bottom.boxes)) * 100;
+        const cost = awkwardCorners(L.boxes) * 0.1 + (top.joins + bottom.joins) * 0.1 + overlapsBetween(spots, L.boxes) * 0.12
+                   + (top.style + bottom.style) * 0.002;
+        const rank = scale * keep * Math.max(0.2, 1 - cost) - over;
+        if (!best || rank > best.rank + 0.001)
+          best = { L, bb, scale, rank, key, all: L.boxes.concat(dropBoxes(L, sides, selDbl)) };
       }
+      if (rows >= board.line.length) break;
     }
     return best;
   }
@@ -307,11 +418,12 @@
       bind(boardEl, onDrop); return;
     }
 
-    const rect = boardEl.getBoundingClientRect();
-    const availW = Math.max(40, rect.width - 16), availH = Math.max(40, rect.height - 16);
+    // inside the rim: the box as it is on the page is wider than the cloth
+    const availW = Math.max(40, boardEl.clientWidth - 18), availH = Math.max(40, boardEl.clientHeight - 20);
 
-    const best = chooseLayout(board, availW, availH, sides, selDbl);
+    const best = chooseLayout(board, availW, availH, sides, selDbl, boardEl._fold);
     if (!best) return;
+    boardEl._fold = best.key;
 
     const { bb, scale, all } = best;
     let html = "";
@@ -323,7 +435,9 @@
         // tag every tile so a screen can find the one that was just played
         const tag = b.arm ? ' data-arm="'+b.arm+'"' : ' data-idx="'+b.idx+'"';
         html += '<div class="bt '+(b.orient==="h"?"btH":"btV")+(b.spinner?" spinner":"")+'"'+tag
-             + ' style="left:'+(b.x-bb.minX)+'px;top:'+(b.y-bb.minY)+'px;">'
+             + named(b.flip ? b.e[1] : b.e[0], b.flip ? b.e[0] : b.e[1])
+             // nearer the player is in front: a tile covers the edge of the one behind it
+             + ' style="left:'+(b.x-bb.minX)+'px;top:'+(b.y-bb.minY)+'px;z-index:'+(1+Math.round((b.y-bb.minY)/13))+'">'
              + boardTileInner(b.e, b.orient==="h", b.flip) + "</div>";
       }
     });
@@ -359,5 +473,22 @@
     setTimeout(() => { if (el.parentNode) el.remove(); }, 1250);
   }
 
-  global.Tiles = { half, domV, backTile, boardTileInner, renderBoard, flashPlaced, popPoints };
+  /* What goes where, for the pieces to travel by (js/motion.js). `from` answers
+     where a tile that was not on the table came from: the other player's hand,
+     or the boneyard. */
+  function carry(id, boardEl, handEl, from, first) {
+    if (!global.Motion) return;
+    const t = (el) => el.dataset.t;
+    global.Motion.sync(id, {
+      first, step: 55,
+      parts: [
+        { root: boardEl, sel: ".bt", slot: () => "table", kind: t },
+        { root: handEl, sel: ".domino", slot: () => "hand", kind: t },
+      ],
+      origin: from,
+      back: () => { const d = document.createElement("div"); d.innerHTML = backTile(); return d.firstChild; },
+    });
+  }
+
+  global.Tiles = { carry, half, domV, backTile, boardTileInner, renderBoard, flashPlaced, popPoints };
 })(window);

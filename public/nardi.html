@@ -19,9 +19,11 @@
   <link rel="stylesheet" href="css/base.css" />
   <link rel="stylesheet" href="css/table.css" />
   <link rel="stylesheet" href="css/board.css" />
+  <link rel="stylesheet" href="css/ui.css" />
   <script src="js/progress.js"></script>
   <script src="js/theme.js"></script>
   <script src="js/i18n.js"></script>
+  <script src="js/ui.js"></script>
   <script src="js/viewport.js"></script>
   <script src="js/fullscreen.js"></script>
 </head>
@@ -57,7 +59,7 @@
           <span class="rank" id="themLevel"></span></span>
       </div>
       <button class="back sndBtn" id="sndBtn" onclick="toggleSound()" title="ხმა"></button>
-      <button class="newgame" onclick="startMatch()">ახალი თამაში</button></div>
+      <button class="newgame" onclick="startMatch()" title="ახალი თამაში"><i data-ic="turn"></i> <span class="lbl">ახალი თამაში</span></button></div>
     </div>
 
     <div class="boardWrap">
@@ -114,7 +116,7 @@
     </div>
   </div>
 
-  <script src="js/woodgrain.js"></script>
+  <script src="js/motion.js"></script>
   <script src="js/versus.js"></script>
   <script src="js/sound.js"></script>
   <script src="js/haptic.js"></script>
@@ -153,6 +155,7 @@
      two always agree about what is legal. */
   const MODE = ["quick", "friend", "join", "rejoin"].includes(P.get("mode")) ? P.get("mode") : "cpu";
   const ONLINE = MODE !== "cpu";
+  if (ONLINE) document.body.classList.add("isOnline");
   let ME = 0, CPU = 1;
   let socket = null, seated = false, lastDice = null;
   const TOKEN = (function () {
@@ -175,37 +178,25 @@
 
   document.title = (VARIANT === "short" ? "კლასიკური ნარდი" : "გრძელი ნარდი") + " — კომპიუტერთან";
 
+  Sound.use("wood");
+
   /* =====================================================================
      Throwing the dice.
 
      Two bone cubes, thrown from off the edge of the board into the near half,
-     tumbling as they go and bouncing once when they land. The engine has
-     already decided what they say — the throw only has to end with those faces
-     pointing at the player, which is a rotation plus a few whole turns on the
-     way there.
-
-     A face is shown by turning the cube so that face is at the front. The six
-     rotations are the inverses of where the faces were built.
+     tumbling as they go and bouncing when they land. The engine has already
+     decided what they say. A die is a sheet of renders — a row for each face it
+     can end on, turning over for seventeen frames and at rest in the last — so
+     a throw is a box that travels and a sheet that steps, and it can only ever
+     end on the right face.
      ===================================================================== */
-  const FACE_TURN = {
-    1: [0, 0], 6: [0, 180], 2: [0, -90], 5: [0, 90], 3: [-90, 0], 4: [90, 0],
-  };
-  // which of the nine cells a face's pips occupy
-  const PIPS = {
-    1: ["d"], 2: ["a", "g"], 3: ["a", "d", "g"],
-    4: ["a", "b", "f_", "g"], 5: ["a", "b", "d", "f_", "g"],
-    6: ["a", "b", "c", "e", "f_", "g"],
-  };
+  const ROLL = 18;                         // frames in a row of the sheet
 
-  function makeDie() {
+  function makeDie(v) {
     const d = document.createElement("div");
     d.className = "d3";
-    for (let f = 1; f <= 6; f++) {
-      const face = document.createElement("div");
-      face.className = "f f" + f;
-      face.innerHTML = PIPS[f].map((p) => '<i class="' + p + '"></i>').join("");
-      d.appendChild(face);
-    }
+    d.style.setProperty("--v", v);
+    d.innerHTML = '<span class="shade"></span><span class="cube"></span>';
     return d;
   }
 
@@ -220,12 +211,14 @@
     const spread = ds * 1.25;
     const cx = W * (mine ? 0.72 : 0.28) - (n - 1) * spread / 2 + i * spread;
     const cy = H * 0.52;
-    return [cx - ds / 2 + (Math.random() - 0.5) * ds * 0.18,
-            cy - ds / 2 + (Math.random() - 0.5) * ds * 0.5];
+    // the picture of a die is wider than the die: it needs room to turn in
+    const o = ds * 1.62 / 2;
+    return [cx - o + (Math.random() - 0.5) * ds * 0.18,
+            cy - o + (Math.random() - 0.5) * ds * 0.5];
   }
   function dieSize() {
     const b = document.getElementById("board");
-    return Math.max(22, parseFloat(getComputedStyle(b).getPropertyValue("--cd")) * 1.05);
+    return Math.max(22, parseFloat(getComputedStyle(b).getPropertyValue("--cd")) * .92);
   }
 
   /* The board is measured from the space it is given, and that space changes:
@@ -242,7 +235,7 @@
     diceEls.forEach((d) => {
       if (!d.rest) return;
       d.style.transform = `translate3d(${d.rest.fx * W}px, ${d.rest.fy * H}px, 0)` +
-        ` rotateX(${d.rest.rx}deg) rotateY(${d.rest.ry}deg) scale(1)`;
+        ` rotate(${d.rest.r}deg)`;
     });
   }
 
@@ -258,6 +251,7 @@
 
   /* Throw `values` onto the board. Resolves when they have settled, so the
      turn can wait for them rather than racing them. */
+  let diceSeenAt = 0;                      // when the last throw has landed and been read
   function throwDice(values, mine, opts) {
     const { keep, quiet } = opts || {};
     return new Promise((done) => {
@@ -268,7 +262,8 @@
       const ds = dieSize();
       layer.style.setProperty("--ds", ds + "px");
       const W = layer.clientWidth, H = layer.clientHeight;
-      const DUR = 820;
+      const DUR = 950;
+      diceSeenAt = Date.now() + DUR + 650;
 
       /* A throw needs the animation to actually run. It does not when the tab
          is in the background — a locked phone, another app — and it should not
@@ -280,39 +275,56 @@
         (matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
       const running = [];
 
-      if (Sound && !quiet) Sound.play(still ? "diceLand" : "diceShake", DUR / 1000);
+      if (Sound && !quiet) Sound.play(still ? "diceLand" : "diceShake", DUR * .5 / 1000);
       values.forEach((v, i) => {
-        const d = makeDie();
+        const d = makeDie(v);
         layer.appendChild(d);
         diceEls.push(d);
         const [x1, y1] = restingPlace(i, values.length, mine);
         // in from beyond the edge on the thrower's side, low and fast
-        const x0 = mine ? W + ds * (1.2 + i * 0.5) : -ds * (1.2 + i * 0.5);
-        const y0 = H * (0.18 + Math.random() * 0.2);
+        const x0 = mine ? W + ds * (1.2 + i * 1.4) : -ds * (1.2 + (values.length - 1 - i) * 1.4);
+        const y0 = H * (0.16 + i * 0.12 + Math.random() * 0.1);
         const xm = x1 + (x0 - x1) * 0.42, ym = y1 - H * 0.16 - i * 6;
-        const [fx, fy] = FACE_TURN[v];
-        const turns = 2 + Math.floor(Math.random() * 2);
-        const rx = fx + 360 * turns, ry = fy - 360 * (turns + 1);
-        const at = (x, y, sx, sy, s) =>
-          `translate3d(${x}px, ${y}px, 0) rotateX(${sx}deg) rotateY(${sy}deg) scale(${s})`;
+        // lying a little askew, as anything thrown does
+        const r = Math.random() * 18 - 9;
+        const at = (x, y, turn, s) => `translate3d(${x}px, ${y}px, 0) rotate(${turn}deg) scale(${s})`;
 
         /* Where it ends up is written on the die itself, and the throw is
            played over the top of that. A browser that never runs the animation
            — a tab in the background while the phone is locked — then still has
            the dice lying in the right place when the player looks again,
            instead of stuck off the edge where they were thrown from. */
-        d.rest = { fx: x1 / W, fy: y1 / H, rx, ry };
-        d.style.transform = at(x1, y1, rx, ry, 1);
+        d.rest = { fx: x1 / W, fy: y1 / H, r };
+        d.style.transform = at(x1, y1, r, 1);
 
         if (still) return;
+        const spin = mine ? -1 : 1, time = { duration: DUR + i * 90, fill: "backwards" };
         running.push(d.animate([
-          { transform: at(x0, y0, 0, 0, 0.7), offset: 0 },
-          { transform: at(xm, ym, rx * 0.55, ry * 0.55, 1.12), offset: 0.42 },
-          { transform: at(x1, y1 + ds * 0.05, rx * 0.9, ry * 0.9, 1), offset: 0.72 },
-          // the bounce: up a little, then down for good
-          { transform: at(x1 + ds * 0.06, y1 - ds * 0.3, rx * 0.97, ry * 0.97, 1), offset: 0.85 },
-          { transform: at(x1, y1, rx, ry, 1), offset: 1 },
-        ], { duration: DUR + i * 90, easing: "cubic-bezier(.22,.62,.3,1)" }));
+          { transform: at(x0, y0, r + spin * 50, 1.3), offset: 0, easing: "cubic-bezier(.3,.2,.7,1)" },
+          { transform: at(xm, ym, r + spin * 26, 1.24), offset: 0.30, easing: "cubic-bezier(.5,0,.9,.6)" },
+          { transform: at(x1 + (x0 - x1) * .16, y1, r + spin * 12, 1), offset: 0.56, easing: "cubic-bezier(.1,.6,.5,1)" },
+          // the bounce: up a little, on a little, and down for good
+          { transform: at(x1 + (x0 - x1) * .07, y1 - ds * .34, r + spin * 5, 1.09), offset: 0.70, easing: "cubic-bezier(.5,0,.9,.5)" },
+          { transform: at(x1 + (x0 - x1) * .02, y1, r + spin, 1), offset: 0.84, easing: "ease-out" },
+          { transform: at(x1, y1, r, 1), offset: 1 },
+        ], time));
+        /* Stepping along the sheet, quickly at first and slower as it dies, and
+           at rest by the time the box is. */
+        const row = (v - 1) * 20 + "%", steps = [];
+        for (let k = 0; k < ROLL; k++)
+          steps.push({ backgroundPosition: k / (ROLL - 1) * 100 + "% " + row,
+                       offset: k === ROLL - 1 ? 1 : (1 - Math.pow(1 - k / (ROLL - 1), 1.55)) * .9,
+                       easing: "steps(1, end)" });
+        running.push(d.querySelector(".cube").animate(steps, time));
+        // the shadow is under the die, not on it: high, it is wide and faint
+        running.push(d.querySelector(".shade").animate([
+          { opacity: .2, transform: "translate(40%, 90%) scale(1.3)" },
+          { opacity: .3, transform: "translate(30%, 70%) scale(1.2)", offset: .30 },
+          { opacity: 1, transform: "translate(4%, 7%) scale(1)", offset: .56 },
+          { opacity: .5, transform: "translate(14%, 34%) scale(1.1)", offset: .70 },
+          { opacity: 1, transform: "translate(4%, 7%) scale(1)", offset: .84 },
+          { opacity: 1, transform: "translate(4%, 7%) scale(1)" },
+        ], time));
       });
 
       const double = values.length === 2 && values[0] === values[1];
@@ -322,7 +334,7 @@
         return;
       }
       // the clatter lands with the first die, not with the animation's end
-      setTimeout(() => { if (Sound && !quiet) Sound.play("diceLand"); }, DUR * 0.72);
+      setTimeout(() => { if (Sound && !quiet) Sound.play("diceLand"); }, DUR * 0.56);
       setTimeout(() => {
         /* And when the throw is over, the animation is taken away — whether it
            ran or not. A browser that never advanced it would otherwise hold the
@@ -389,29 +401,10 @@
       for (let pt = from; step > 0 ? pt <= to : pt >= to; pt += step) r.appendChild(mkPoint(pt));
       return r;
     };
-    /* A half has two faces. The board is on the inside; the outside is the
-       carved case you see before it is opened — which is the whole point of
-       opening it. Both hide their own backs, so turning the half over shows
-       the other one without anything being switched on or off. */
     const half = (which, top, bot) => {
       const h = document.createElement("div");
       h.className = "nhalf " + which;
-      const inside = document.createElement("div");
-      inside.className = "face inside";
-      // the field is a piece of timber, and the points are cut into it
-      if (window.Wood) Wood.fill(inside, "wgField");
-      inside.appendChild(top); inside.appendChild(bot);
-      const outside = document.createElement("div");
-      outside.className = "face outside";
-      outside.innerHTML =
-        '<div class="lid">' +
-        '  <span class="lidBorder"></span>' +
-        '  <span class="lidVine"></span>' +
-        '  <span class="lidCross"></span>' +
-        '  <b class="lidTitle">საქართველო</b>' +
-        '  <span class="lidMap"></span>' +
-        "</div>";
-      h.appendChild(inside); h.appendChild(outside);
+      h.appendChild(top); h.appendChild(bot);
       return h;
     };
 
@@ -423,10 +416,7 @@
        have to know the board was rebuilt. */
     const mid = document.createElement("div");
     mid.className = "nmid";
-    if (window.Wood) Wood.fill(mid, "wgSpine");
-    mid.innerHTML = '<span class="hinge"></span>' +
-      '<div class="barHalf" id="midT"></div><div class="barHalf" id="midB"></div>' +
-      '<span class="hinge"></span>';
+    mid.innerHTML = '<div class="barHalf" id="midT"></div><div class="barHalf" id="midB"></div>';
     mid.onclick = () => { if (swallowClick) { swallowClick = false; return; } tapBar(); };
 
     /* The wall between the field and the tray. A real case has one: the borne
@@ -450,12 +440,13 @@
     cols.className = "nrows";
     cols.style.flex = "1 1 auto"; cols.style.minWidth = "0";
     cols.appendChild(left); cols.appendChild(mid); cols.appendChild(right);
+    /* The other leaf has a compartment too — shut, the two have to meet — and
+       nothing is ever put in it. It keeps the field where the picture has it. */
+    const spare = document.createElement("div"); spare.className = "ntray spare";
+    const spareWall = document.createElement("div"); spareWall.className = "ndiv";
+    wrap.appendChild(spare); wrap.appendChild(spareWall);
     wrap.appendChild(cols); wrap.appendChild(divider); wrap.appendChild(tray);
     b.appendChild(wrap);
-    /* The case is built once and rebuilt whenever the seat changes, so the
-       timber goes in only if it is not there already. */
-    const fr = document.getElementById("frame");
-    if (window.Wood && fr && !fr.querySelector("svg.grain")) Wood.fill(fr, "wgCase");
   }
 
   /* How big everything is. Measured from the space the board is actually
@@ -470,23 +461,22 @@
 
 
 
-    /* The rail is part of the board, not a border round it. A real case has a
-       wide walnut edge with the ornament cut into it — at eight pixels there was
-       nowhere to cut anything, and the whole thing read as a sheet of paper.
-       The sides are wider than the top and bottom, which is how they are made:
-       that is where a hand rests and where the carving goes. */
-    const side = Math.max(15, Math.min(availH * 0.115, availW * 0.06));
-    const pad = Math.max(9, side * 0.6);
-    const trayF = 0.062, barF = 0.075, dvF = 0.03;
+    /* The board is a picture, so its proportions are the picture's and there is
+       one number to find: how high the field can be. The rest are the measures
+       tools/blender/boards.py built it to, in heights of the field (W and HH
+       there, over ten) — a case 1.9126 wide and 1.132 deep, with a little more
+       for the far edge and the near one. Change one file and change the other. */
+    const boardH = Math.min(availH / 1.17, availW / 1.9126);
+    const boardW = boardH * 1.6926;
+    const side = boardH * 0.110, pad = boardH * 0.066;
+    const trayF = 0.05678, barF = 0.06868, dvF = 0.02747;
     /* A checker has to sit INSIDE its point, not straddle it. The point is very
        nearly the full width of its column and the checker is four fifths of
        that, so a stroke of the inlay shows either side of every piece. Five of
        them fill the point exactly, which is what a real board looks like.
-       1.5 is where those two hold at once: any narrower and the checkers are
-       pinched by the width, any wider and they are pinched by the height. */
-    const boardH = Math.min(availH - pad * 2, (availW - side * 2) / 1.55);
-    const boardW = boardH * 1.55;
-    const inner = boardW * (1 - trayF - barF - dvF);
+       The case is as long as it is for that to come out: any shorter and the
+       checkers are pinched by the width, any longer and by the height. */
+    const inner = boardW * (1 - barF - (trayF + dvF) * 2);
     const cd = Math.min(inner / 12 * 0.80, boardH / 2 / 5.8);
     const rowH = boardH / 2;
 
@@ -504,7 +494,7 @@
        point tips is empty on every board — a point holds five checkers and
        stops short of it — and the seam is the one line across it where no
        ornament is cut either, so nothing at all is hidden behind them. */
-    const seam = (inner + boardW * barF) / 2;
+    const seam = boardW / 2;
     frame.style.setProperty("--ctlX", (side + seam) + "px");
     frame.style.setProperty("--ctlY", (pad + boardH / 2) + "px");
     /* The gap between the opposing point tips is 24% of a row, and the buttons
@@ -531,13 +521,17 @@
          small screen, and the fifth stuck out past the tip into the middle
          band where the buttons stand. The gap is worked out from the room
          there is, so five always fill the point exactly and no more. */
-      const room = rowH() * 0.865;                       // the length of a point
+      // the near row stands a lip's width in from the rail, or it stands on it
+      const room = rowH() * (el.parentNode.classList.contains("ntop") ? 0.865 : 0.84);   // the length of a point
       const clear = Math.max(0, (room - cd * 5) / 4);
       const gap = n <= 5 ? clear : (room - cd) / (n - 1) - cd;
       for (let i = 0; i < n; i++) {
         const c = document.createElement("div");
         c.className = "chk " + (side === 0 ? "w" : "b");
         c.style.setProperty("--chkGap", (i === 0 ? 0 : gap) + "px");
+        /* Side by side on the wood, the nearer one covers the edge of the one
+           behind it. Piled on each other, the later one is on top. */
+        c.style.zIndex = n > 5 || el.parentNode.classList.contains("ntop") ? i + 1 : n - i;
         if (n > 5 && i === n - 1) c.innerHTML = '<span class="more">' + n + "</span>";
         el.appendChild(c);
       }
@@ -569,6 +563,7 @@
       }
     }
 
+    carry();
     markSpent();       // the dice are on the board; they only need dimming
 
     // the target rides along with the score rather than taking a plate of its
@@ -595,6 +590,25 @@
     if (g && g.phase === "roll") chose = false;      // a new turn decides nothing yet
     watchBusy();
     giveUpStuck() || playForced() || finishForcedTurn() || nudgeComputer();
+  }
+
+  /* Pieces travel (js/motion.js). Every checker says where it stands and what
+     colour it is; which one moved is what comes out of comparing two boards, so
+     a move, a move taken back, a hit and a move from the server are all shown
+     by this and none of them had to be told about it. */
+  function carry() {
+    if (!window.Motion) return;
+    const b = document.getElementById("board");
+    const colour = (el) => (el.classList.contains("w") ? "w" : "b");
+    const nth = (el) => [...el.parentNode.children].filter((x) => x.tagName === "DIV").indexOf(el);
+    Motion.sync("nardi", {
+      still: b.classList.contains("opening") || b.classList.contains("dealing"),
+      parts: [
+        { root: b, sel: ".npt .chk", kind: colour, slot: (el) => el.parentNode.dataset.pt + ":" + nth(el) },
+        { root: b, sel: ".barChk", kind: colour, slot: (el) => "bar:" + nth(el) },
+        { root: b, sel: ".off", kind: colour, slot: (el) => "off:" + nth(el) },
+      ],
+    });
   }
 
   /* what the player may touch right now */
@@ -748,7 +762,7 @@
     }
   }
 
-  const undoCount = () => (ONLINE ? undoLeft : hist.length);
+  const undoCount = () => (ONLINE ? undoLeft : hist.filter((h) => !h.forced).length);
   // a stake needs somebody to win it: there is none against the computer
   const canDouble = () => ONLINE && mayDouble;
   const ptEl = (pt) => document.querySelector('.npt[data-pt="' + pt + '"]');
@@ -785,8 +799,12 @@
 
   function undoMove() {
     if (ONLINE) { socket.emit("nUndo"); return; }
-    if (!hist.length) return;
-    g = JSON.parse(hist.pop());
+    if (!undoCount()) return;
+    /* Back to the last thing the player DECIDED. What played itself after that
+       goes with it — put back alone, it would only play itself again. */
+    let h;
+    do h = hist.pop(); while (h.forced);
+    g = JSON.parse(h.was);
     picked = null;
     if (Sound) Sound.play("place");
     draw();
@@ -809,8 +827,12 @@
     draw();
     await throwDice(shownValues, true);
     say(g.log || "");
-    draw();
-    if (g.side !== ME) setTimeout(cpuTurn, 700);
+    /* The lock goes back BEFORE the drawing. draw() is what lights the checkers
+       that can move, and what sees that none of them can — and it does neither
+       while the board is busy. Drawn first, the player was left looking at their
+       own roll with nothing lit, and at a dead board when nothing could move. */
+    busy = false;
+    draw();                       // and if the turn has passed, draw() wakes the computer
     } finally { busy = false; }      // the lock comes back however this ends
   }
 
@@ -848,21 +870,28 @@
    * press for the same non-decision.
    * ---------------------------------------------------------------- */
   let forcedKey = null, chose = false;
+  let askedAt = null, must = null;       // the answer is kept: draw() asks many times a second
 
   const mineNow = () => !!g && g.phase === "move" && g.side === ME && !busy
     && (!ONLINE || (lastState && lastState.myTurn !== false));
 
   function playForced() {
     if (!mineNow()) return false;
-    const only = Nardi.legalMoves(g);
-    if (only.length !== 1) return false;
+    const at = g.pts.join(",") + "|" + g.bar + "|" + g.off + "|" + g.left.join(",");
+    if (at !== askedAt) { askedAt = at; must = Nardi.forcedMove(g); }
+    const only = must;
+    if (!only) return false;                 // a real choice: it waits for the player
     const key = g.round + ":" + g.side + ":" + (g.dice || []).join(",") + ":"
-      + g.left.join(",") + ":" + only[0].from + ":" + only[0].die;
+      + g.left.join(",") + ":" + only.from + ":" + only.die;
     if (forcedKey === key) return false;     // draw() runs many times a second
     forcedKey = key;
-    setTimeout(() => {
+    setTimeout(function go() {
+      // online the board arrives before the dice have finished falling
+      const wait = diceSeenAt - Date.now();
+      if (wait > 0) { setTimeout(go, wait); return; }
       busy = false; forcedKey = null;
-      if (mineNow()) play(only[0].from, only[0].die, true);
+      if (mineNow() && at === g.pts.join(",") + "|" + g.bar + "|" + g.off + "|" + g.left.join(","))
+        play(only.from, only.die, true);
     }, 520);
     busy = true; draw();
     return true;
@@ -870,7 +899,7 @@
 
   let doneKey = null;
   function finishForcedTurn() {
-    if (!mineNow() || chose || !Nardi.turnOver(g)) return false;
+    if (!mineNow() || chose || undoCount() || !Nardi.turnOver(g)) return false;
     const key = g.round + ":" + g.side + ":" + (g.dice || []).join(",");
     if (doneKey === key) return false;
     doneKey = key;
@@ -973,13 +1002,18 @@
     return p ? Nardi.indexOf(g, ME, +p.dataset.pt) : null;
   }
 
+  let lifted = null;                  // the one on the board that the ghost stands in for
   function ghostFor(i) {
-    const src = i === Nardi.BAR ? null
+    const src = i === Nardi.BAR ? document.querySelector("#midB .barChk:last-child")
       : ptEl(Nardi.pointAt(g, ME, i)).querySelector(".chk:last-child");
     const d = document.createElement("div");
     d.className = "chk dragGhost " + (ME === 0 ? "w" : "b");
     if (src) d.className = src.className + " dragGhost";
+    // its size is written on the board, and the ghost is not on the board
+    d.style.setProperty("--cd", getComputedStyle(document.getElementById("board")).getPropertyValue("--cd"));
     document.body.appendChild(d);
+    lifted = src;
+    if (lifted) lifted.style.visibility = "hidden";   // it is in the hand, not in both places
     return d;
   }
 
@@ -1008,6 +1042,8 @@
 
   function onUp(e) {
     const from = dragFrom, moved = dragging;
+    const let_go = dragGhost && window.Motion ? Motion.box(dragGhost) : null;
+    if (lifted) { lifted.style.visibility = ""; lifted = null; }
     dragFrom = null; dragging = false;
     if (dragGhost) { dragGhost.remove(); dragGhost = null; }
     if (from === null || !moved) { picked = null; highlight(); return; }
@@ -1015,7 +1051,10 @@
     const to = whereIs(e);
     picked = null;
     const t = to === null ? null : Nardi.targetsFrom(g, from).find((x) => x.to === to);
-    if (t) play(from, t.die); else highlight();
+    if (!t) { highlight(); return; }
+    // it comes down from where the finger let go of it, not from where it stood
+    if (let_go) Motion.hint(ME === 0 ? "w" : "b", let_go);
+    play(from, t.die);
   }
 
   /* Touching one of your own checkers plays it, with the BIGGEST die that can
@@ -1064,10 +1103,11 @@
     // leaving it up would only compete with what this player is doing
     theirs.clear();
     if (ONLINE) { socket.emit("nMove", { from, die }); picked = null; highlight(); return; }
-    hist.push(JSON.stringify(g));
+    hist.push({ was: JSON.stringify(g), forced: Nardi.isForced(g, from, die) });
+    const stood = g.bar[CPU];
     Nardi.move(g, from, die, true);      // held open: the turn ends on მზადაა
     picked = null;
-    if (Sound) Sound.play("place");
+    if (Sound) Sound.play(g.bar[CPU] > stood ? "take" : "place");
     draw();
     if (g.phase === "roundOver" || g.phase === "over") { hist = []; finish(); return; }
     // a roll with nothing playable ends the turn inside the engine
@@ -1076,35 +1116,53 @@
   }
 
   /* ---------------- the computer ---------------- */
+  /* More than one path wakes the computer, and two of them could be on the way
+     at once. The second found the dice already rolled by the first and played
+     them while they were still in the air — so the player never saw the throw.
+     One turn, one hand on it. */
+  const DICE_LOOK = 1100;             // the throw lies there long enough to be read
+  let thinking = null;
   async function cpuTurn() {
     if (ONLINE) return;               // online the other side is a person
     if (!g || g.phase === "over" || g.side !== CPU) return;
+    if (thinking === g) return;
+    const table = thinking = g;
+    const free = () => { if (thinking === table) thinking = null; };
+    try { await cpuPlays(table, free); } catch (e) { free(); busy = false; throw e; }
+  }
+  async function cpuPlays(table, free) {
     busy = true; draw();
     if (g.phase === "roll") {
       const rolled = Nardi.roll(g);
       shownValues = rolled;
       draw();
       await throwDice(shownValues, false);
+      if (g !== table) { free(); return; }        // a new game was started meanwhile
       draw();
-      if (g.side === ME) { busy = false; say("კომპიუტერს სვლა არ ჰქონდა"); draw(); return; }
+      await sleep(DICE_LOOK);
+      if (g !== table) { free(); return; }
+      if (g.side === ME) { free(); busy = false; say("კომპიუტერს სვლა არ ჰქონდა"); draw(); return; }
     }
     const plan = Nardi.bestTurn(g);
+    if (!plan.length) say("კომპიუტერს სვლა არ ჰქონდა");
     let k = 0;
     (function next() {
+      if (g !== table) { free(); return; }
       if (!plan[k] || g.phase !== "move" || g.side !== CPU) {
         if (g.phase === "move" && g.side === CPU) Nardi.endTurn(g);
-        busy = false;
+        free(); busy = false;
         clearDice(true);
         draw();
         if (g.phase === "roundOver" || g.phase === "over") finish();
         return;
       }
       const m = plan[k++];
+      const stood = g.bar[ME];
       Nardi.move(g, m.from, m.die);
-      if (Sound) Sound.play("place");
+      if (Sound) Sound.play(g.bar[ME] > stood ? "take" : "place");
       draw();
-      if (g.phase === "roundOver" || g.phase === "over") { busy = false; finish(); return; }
-      setTimeout(next, 420);
+      if (g.phase === "roundOver" || g.phase === "over") { free(); busy = false; finish(); return; }
+      setTimeout(next, 560);
     })();
   }
 
@@ -1119,7 +1177,7 @@
      a background tab, a system asking for less movement — the board is simply
      there, already open, with the checkers on it.
      ===================================================================== */
-  const INTRO_FOLD = 1500, INTRO_STEP = 34;
+  const INTRO_FOLD = 1500, INTRO_STEP = 34;    // 40 frames of 36ms, and a breath
 
   function layOut() {
     const chks = [...document.querySelectorAll("#board .chk")];
@@ -1132,32 +1190,61 @@
       (matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
   }
 
+  /* The film of the case opening. It is asked for as the page loads and shown
+     through an address of its own each time, because an <img> plays a film
+     once and the browser hands the same address the same finished film. */
+  const film = window.fetch ? fetch("art/open.webp").then((r) => (r.ok ? r.blob() : null)).catch(() => null)
+                            : Promise.resolve(null);
+  function openCase(b) {
+    const fr = document.getElementById("frame");
+    b.classList.add("opening");
+    let img = null, url = null;
+    const shut = () => {
+      fr.classList.remove("opening"); b.classList.remove("opening");
+      if (img) img.remove();
+      if (url) URL.revokeObjectURL(url);
+    };
+    /* Taken off by a timer whether it was ever seen or not, and from the moment
+       it was asked for: a slow network gets a shorter film, not a longer wait. */
+    const from = Date.now();
+    setTimeout(shut, INTRO_FOLD + 40);
+    film.then((blob) => {
+      if (!blob || Date.now() - from > 350 || !b.classList.contains("opening")) return;
+      url = URL.createObjectURL(blob);
+      img = new Image();
+      img.className = "openFilm";
+      img.alt = "";
+      img.onload = () => { if (b.classList.contains("opening")) { fr.appendChild(img); fr.classList.add("opening");
+        if (Sound) Sound.play("boardOpen"); } };
+      img.src = url;
+    });
+  }
+
   /* `withCase` opens the board as well; a new round inside a match only needs
      the checkers set out again. Resolves when the table is ready to play. */
-  function intro(withCase) {
+  async function intro(withCase) {
+    /* The first time, the film may still be on its way. The case stands shut for
+       a moment longer rather than being found already open — but only a moment. */
+    if (withCase && !stillness()) {
+      document.getElementById("board").classList.add("opening");
+      await Promise.race([film, new Promise((r) => setTimeout(r, 1200))]);
+    }
     return new Promise((done) => {
       const b = document.getElementById("board");
       const n = layOut();
-      if (stillness()) { done(); return; }
+      if (stillness()) { b.classList.remove("opening"); done(); return; }
 
       const dealFor = n * INTRO_STEP + 300;
-      if (withCase) {
-        b.classList.add("opening");
-        if (Sound) Sound.play("boardOpen");
-        setTimeout(() => b.classList.remove("opening"), INTRO_FOLD + 120);
-      }
+      if (withCase) openCase(b);
       setTimeout(() => {
         b.classList.add("dealing");
         layOut();                       // the class arrived after the checkers did
         // a light tick every few, so it sounds like a handful being set out
         // rather than a drum roll
         for (let i = 0; i < n; i += 3)
-          setTimeout(() => { if (Sound) Sound.play("lay"); }, i * INTRO_STEP);
+          setTimeout(() => { if (Sound) Sound.play("lay"); }, i * INTRO_STEP + 250);
         setTimeout(() => { b.classList.remove("dealing"); done(); }, dealFor);
-        /* The case is flat well before its animation ends — the last of it is
-           the settle. So the checkers start coming out then, and the two run
-           into each other instead of waiting politely in turn. */
-      }, withCase ? INTRO_FOLD - 260 : 0);
+      }, withCase ? INTRO_FOLD + 60 : 0);
     });
   }
 
@@ -1262,7 +1349,7 @@
      ===================================================================== */
   /* The versus card, once per match and only when there is somebody to be
      introduced to. */
-  let vsShown = false, lastState = null;
+  let vsShown = false, lastState = null, lastBoard = null;
 
   function maybeVersus(st, game, started) {
     if (vsShown || !started || !window.Versus) return;
@@ -1342,6 +1429,10 @@
          two are usually the same, but on the state that ends a turn they are
          not, and that is the one carrying the last move of it. */
       theirs.note(g.pts, st.pts, g.side === ME);
+      // a checker set down is heard, whoever set it down
+      const hit = st.bar[0] + st.bar[1] > g.bar[0] + g.bar[1];
+      if (Sound && lastBoard && lastBoard !== String(st.pts) + st.off) Sound.play(hit ? "take" : "place");
+      lastBoard = String(st.pts) + st.off;
       g.pts = st.pts.slice(); g.bar = st.bar.slice(); g.off = st.off.slice();
       g.side = st.side; g.dice = st.dice ? st.dice.slice() : null;
       g.left = st.left ? st.left.slice() : [];
@@ -1373,7 +1464,9 @@
     const playing = st.pts && (st.phase === "play" || st.phase === "roundEnd" || st.phase === "over");
     show(document.getElementById("waitOverlay"), !playing);
     busy = !!st.paused || st.phase === "roundEnd";
-    say(st.paused ? "ველოდებით — " + (st.waitingFor || []).join(", ") : (st.log || ""));
+    say(st.paused ? "ველოდებით — " + (st.waitingFor || []).join(", ")
+      // the name of the game is not news to somebody sitting at it
+      : /^(კლასიკური|გრძელი) ნარდი$/.test(st.log || "") ? "" : (st.log || ""));
     draw();
     /* after draw, not before: the offline half of `draw` writes this line too,
        and online it is the other PLAYER whose name belongs there */

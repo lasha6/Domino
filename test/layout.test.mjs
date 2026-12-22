@@ -168,9 +168,9 @@ test("folding keeps the tiles readable", () => {
     for (const side of ["top", "bottom"]) {
       if (b[side].length < 5) continue;
       longArms++;
-      const lanes = new Set(pick.L.boxes
-        .filter((x) => x.arm === side && x.orient === "v").map((x) => x.x));
-      if (lanes.size <= 1) straight++;
+      // folded into lanes, or turned to run along the table: either way a plain
+      // tile lies flat somewhere in it
+      if (!pick.L.boxes.some((x) => x.arm === side && x.e[0] !== x.e[1] && x.orient === "h")) straight++;
     }
   }
   assert.ok(seen > 200, `checked ${seen} boards with arms`);

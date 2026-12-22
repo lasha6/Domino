@@ -21,7 +21,7 @@
      the countdown to sitting everybody down has to run locally. */
   function paint() {
     const el = doc.getElementById("autoCount");
-    if (el) el.innerHTML = "მაგიდა სავსეა — <b>" + cdLeft + " წმ</b>-ში ავტომატურად დავსხდებით";
+    if (el) el.textContent = "მაგიდა სავსეა — " + cdLeft + " წმ-ში ავტომატურად დავსხდებით";
   }
   function startCountdown(secs) {
     cdLeft = secs; paint();
@@ -52,7 +52,7 @@
       const nameEl = doc.createElement("span");
       nameEl.className = "lname";
       nameEl.setAttribute("data-raw", "1");
-      nameEl.textContent = p.name + (p.me ? " (შენ)" : "");
+      nameEl.textContent = p.name;
       if (p.verified) {
         const tick = doc.createElement("span");
         tick.className = "vtick";
@@ -61,6 +61,11 @@
         nameEl.appendChild(tick);
       }
       row.appendChild(nameEl);
+      if (p.me) {                       // our word, not theirs: outside data-raw
+        const you = doc.createElement("span");
+        you.className = "lyou"; you.textContent = "(შენ)";
+        row.appendChild(you);
+      }
 
       const team = doc.createElement("span");
       team.className = "lteam" + (p.team === 0 ? " t0" : p.team === 1 ? " t1" : "");

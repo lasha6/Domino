@@ -40,6 +40,11 @@
 .score .me{ color:var(--brass-lit); }
 .score .op{ color:#8fd4ff; }
 .score b{ font-variant-numeric:tabular-nums; }
+.score, .turnpill{ white-space:nowrap; }
+/* four at a table make a longer bar: the purse is on the front page too */
+@media (max-width:920px){
+  .top .stat.coins, .top .stat.stake{ display:none; }
+}
 
 /* little enamel counters instead of loose labels */
 /* The counters sit in the middle of the bar, in every game. They used to be
@@ -121,7 +126,8 @@
   .stat .k{ font-size:10px; }
   .info{ gap:4px; }
 }
-@media (max-width:680px){
+@media (max-width:700px){ .top .badge{ display:none; } }
+@media (max-width:760px){
   .stat .k{ display:none; }
   .stat b{ font-size:13px; }
   .badge{ padding:4px 8px; }
@@ -225,15 +231,9 @@
    actually going. */
 .foe .fan{ display:flex; align-items:center; flex:none; }
 .foe .fan i{
-  display:block; width:13px; height:19px; border-radius:3px;
-  margin-left:-5px; border:1px solid rgba(0,0,0,.55);
-  background:
-    repeating-linear-gradient(45deg, rgba(0,0,0,.18) 0 3px, transparent 3px 6px),
-    linear-gradient(160deg, var(--wood-hi), var(--wood) 55%, var(--wood-lo));
-  /* the lit left edge is what separates one piece from the next — without
-     it the overlap closes up into a single dark bar */
-  box-shadow:-1px 0 0 rgba(242,205,126,.22), inset 0 1px 0 rgba(255,255,255,.08),
-             0 1px 3px rgba(0,0,0,.5);
+  display:block; width:12px; height:24px; margin-left:-4px;
+  background:url(../art/tile-back.webp) center / 100% 100% no-repeat;
+  filter:drop-shadow(-1px 1px 1px rgba(0,0,0,.6));
 }
 .foe .fan i:first-child{ margin-left:0; }
 .foe .cnt{
@@ -299,215 +299,151 @@
    sit in now. */
 .cpuhand{ display:flex; align-items:center; gap:9px; }
 
-/* ---------------- the table surface ---------------- */
+/* ---------------- the table surface ----------------
+   Cloth let into a turned walnut rim. The rim is a render of a real one
+   (tools/blender/boards.py), cut in nine so it fits any table: the corners
+   stay corners and only the straights are stretched. */
+.board, .btable{
+  --rimW:15px;
+  border:solid transparent; border-width:var(--rimW) var(--rimW) calc(var(--rimW) * 1.2);
+  border-image:var(--rim) 62 62 75 62 / var(--rimW) var(--rimW) calc(var(--rimW) * 1.2) stretch;
+  border-radius:calc(var(--rimW) * 1.15);
+  background:
+    linear-gradient(180deg, rgba(0,0,0,.42), rgba(0,0,0,0) 13px),       /* what the rim throws */
+    linear-gradient(90deg, rgba(0,0,0,.30), rgba(0,0,0,0) 9px),
+    linear-gradient(270deg, rgba(0,0,0,.18), rgba(0,0,0,0) 7px),
+    radial-gradient(80% 120% at 50% 18%, rgba(255,240,200,.16), rgba(0,0,0,0) 60%, rgba(0,0,0,.26)),
+    url(../art/felt.webp) 0 0 / 180px 180px,
+    linear-gradient(180deg, var(--baize-mid), var(--baize-deep));
+  background-clip:padding-box; background-origin:padding-box;
+  box-shadow:0 7px 14px rgba(0,0,0,.42), 0 2px 4px rgba(0,0,0,.4);
+}
 .board{
   flex:1 1 auto; min-height:0; position:relative;
   display:flex; align-items:center; justify-content:center; overflow:hidden;
-  padding:6px; border-radius:16px;
-  /* Recessed baize inside a walnut rim. The baize layer at the bottom has to
-     be opaque: without it the rim behind showed straight through and the whole
-     table read as wood, so choosing a colour appeared to do nothing. Clipped to
-     the padding box so the rim keeps its 3px and no more. */
-  background:
-    radial-gradient(75% 105% at 50% 22%, rgba(255,240,200,.10), transparent 60%),
-    linear-gradient(180deg, rgba(0,0,0,.10), rgba(0,0,0,.28)),
-    linear-gradient(180deg, var(--baize-mid), var(--baize-deep));
-  background-clip:padding-box;
-  border:3px solid transparent;
-  box-shadow:
-    inset 0 3px 14px rgba(0,0,0,.45),
-    inset 0 0 0 1px rgba(242,205,126,.16),
-    0 2px 0 rgba(255,255,255,.04);
+  padding:4px;
 }
-.board::before{   /* the walnut rim */
-  content:""; position:absolute; inset:-3px; border-radius:16px; z-index:-1;
-  background:linear-gradient(160deg, var(--wood-hi), var(--wood) 45%, var(--wood-lo));
-}
+@media (max-height:420px){ .board, .btable{ --rimW:10px; } }
 .board .empty{
   margin:auto; font-family:var(--font-display); font-size:14px;
   color:var(--cream-dim); letter-spacing:1px;
 }
 .bwrap{ position:relative; transform-origin:center center; flex:0 0 auto; }
 
-/* ---------------- bone tiles ---------------- */
-/* board tiles — KEEP these dimensions, render.js positions against them */
-.bt{
-  position:absolute; display:flex; align-items:center; justify-content:center;
-  padding:2px; overflow:hidden; border-radius:5px;
-  background:linear-gradient(158deg, var(--bone-hi) 0%, var(--bone) 46%, var(--bone-lo) 100%);
-  border:1px solid var(--bone-edge);
-  box-shadow:
-    inset 0 1px 0 rgba(255,255,255,.9),
-    inset 0 -1px 2px rgba(120,105,70,.35),
-    0 2px 3px rgba(0,0,0,.42),
-    0 5px 10px rgba(0,0,0,.24);
+/* ---------------- the tiles ----------------
+   Each tile is a picture of a model: carved bone with a groove, a brass pin
+   and a near edge you can see, because the camera stands where the player
+   sits. The picture is a little taller than the tile — that is the edge — so
+   it hangs out below the box, and a tile nearer the player covers it.
+
+   The pips are separate, so one picture is every tile in the set.
+   KEEP the box dimensions: render.js positions the board against them. */
+.bt, .domino{
+  --face:var(--tile-v); --lip:4.2%;
+  position:relative; z-index:0; background:none; border:0; border-radius:12% / 6%;
 }
-.btH{ width:52px; height:26px; flex-direction:row; }     /* KEEP */
+.bt{
+  position:absolute; display:flex; align-items:center; justify-content:center; padding:2px;
+  box-shadow:0 4px 2px rgba(0,0,0,.42), 1px 7px 9px rgba(0,0,0,.38);
+}
+.bt::before, .domino::before{
+  content:""; position:absolute; z-index:-1; left:0; right:0; top:0;
+  height:calc(100% + var(--lip));
+  background:var(--face) 0 0 / 100% 100% no-repeat;
+}
+.btH{ width:52px; height:26px; flex-direction:row; --face:var(--tile-h); --lip:8.4%; border-radius:6% / 12%; }  /* KEEP */
 .btV{ width:26px; height:52px; flex-direction:column; }  /* KEEP */
 .bt .dhalf{ width:22px; height:22px; flex:0 0 auto; }    /* KEEP */
+/* the spinner ("სტავკა") — the pivot the cross grows from, banded in brass */
+.btH.spinner{ --face:var(--tile-sh); }
+.btV.spinner{ --face:var(--tile-sv); }
 
 .dhalf{ display:grid; grid-template-columns:repeat(3,1fr); grid-template-rows:repeat(3,1fr); }
 .dhalf .pip{ display:grid; place-items:center; }
-/* carved pips: dark well + a light lip along the bottom edge */
-.dhalf .pip i{
-  width:4px; height:4px; border-radius:50%;
-  background:radial-gradient(circle at 38% 32%, #4a4a41, var(--pip) 72%);
-  box-shadow:inset 0 1px 1px rgba(0,0,0,.85), 0 1px 0 rgba(255,255,255,.62);
-}
-/* the groove between halves, with its brass pin */
-.dbar{ position:relative; background:
-  linear-gradient(90deg,transparent,rgba(122,108,74,.55),transparent); }
-.btH .dbar{ width:2px; height:22px; margin:0 1px;
-  background:linear-gradient(180deg,transparent,rgba(122,108,74,.55),transparent); }
+.dhalf .pip i{ width:5px; height:5px; background:var(--pipImg) center / 100% 100% no-repeat; }
+/* the groove and its pin are carved in the model; this only keeps their room */
+.dbar{ flex:none; }
+.btH .dbar{ width:2px; height:22px; margin:0 1px; }
 .btV .dbar{ width:22px; height:2px; margin:1px 0; }
-.bt .dbar::after{
-  content:""; position:absolute; left:50%; top:50%; width:4px; height:4px;
-  border-radius:50%; transform:translate(-50%,-50%);
-  background:radial-gradient(circle at 36% 32%, var(--brass-lit), var(--brass) 60%, var(--brass-dim));
-  box-shadow:0 0 2px rgba(0,0,0,.5), inset 0 -1px 1px rgba(0,0,0,.35);
-}
 
-/* The spinner ("სტავკა") — the pivot the whole cross grows from. Warmer bone
-   with a brass rim so you can pick it out at a glance among 20 other tiles. */
-.bt.spinner{
-  background:linear-gradient(158deg, #fff8e2 0%, #f6e7bd 46%, #e2cf9c 100%);
-  border-color:var(--brass);
-  box-shadow:
-    inset 0 1px 0 rgba(255,255,255,.95),
-    inset 0 0 0 1px rgba(242,205,126,.55),
-    0 0 0 2px rgba(242,205,126,.28),
-    0 2px 4px rgba(0,0,0,.45),
-    0 6px 14px rgba(0,0,0,.3);
-}
-.bt.spinner .dbar{ background:linear-gradient(90deg,transparent,rgba(160,120,40,.7),transparent); }
-.btH.spinner .dbar{ background:linear-gradient(180deg,transparent,rgba(160,120,40,.7),transparent); }
-
-/* a tile that has just been played settles onto the table */
-.bt.justPlaced{ animation:settle .34s cubic-bezier(.22,1.2,.4,1) both; z-index:3; }
-@keyframes settle{
-  0%  { transform:scale(1.5) translateY(-14px); opacity:0;
-        box-shadow:0 18px 26px rgba(0,0,0,.5); }
-  60% { opacity:1; }
-  100%{ transform:scale(1) translateY(0); opacity:1; }
-}
+/* A piece that has just come down settles: the tile that landed gives a
+   little, and that is all — the way there is js/motion.js. */
+.bt.justPlaced{ z-index:60 !important; }
 
 /* hand / boneyard tiles (upright, free-standing) */
-/* A domino is a fixed shape, so it is given one. Height as well as width,
-   and `flex:none` so a container can neither stretch nor squeeze it: the
-   halves inside are flex items, and in any box that is even slightly short
-   they used to give up their 27px and collapse to the height of their own
-   empty pip grid. The tile then came out very nearly SQUARE — which is what
-   the boneyard had been showing all along, a grid of small rounded boxes
-   with a brass dot and no domino anywhere in it.
-   27 + 27 halves, 2 for the groove and 4 for its margins, 6 padding, 2 border. */
+/* A domino is a fixed shape, so it is given one — twice as long as it is
+   wide, like the model — and `flex:none` so a container can neither stretch
+   nor squeeze it: the halves inside are flex items, and in any box that is
+   even slightly short they used to give up their height and the tile came
+   out very nearly SQUARE. 31 + 31 halves, 2 for the groove and 2 for its
+   margins, 6 padding. */
 .domino{
   display:flex; flex-direction:column; flex:none;
-  width:36px; height:68px; padding:3px; border-radius:7px;
-  background:linear-gradient(158deg, var(--bone-hi) 0%, var(--bone) 46%, var(--bone-lo) 100%);
-  border:1px solid var(--bone-edge);
-  box-shadow:
-    inset 0 1px 0 rgba(255,255,255,.95),
-    inset 0 -2px 3px rgba(120,105,70,.32),
-    0 3px 5px rgba(0,0,0,.42),
-    0 8px 14px rgba(0,0,0,.26);
+  width:36px; height:72px; padding:3px;
+  box-shadow:0 5px 3px rgba(0,0,0,.40), 1px 9px 13px rgba(0,0,0,.38);
 }
-/* `flex:0 0 auto`, and it is the whole reason a domino is a domino.
-   A tile is a column flex box; without it the two halves are shrinkable
-   flex items, and in any container that is even slightly short they give
-   up their 27px and collapse to the height of their own empty pip grid —
-   about ten pixels. The tile then comes out very nearly SQUARE, which is
-   what the boneyard had been showing all along: a grid of little rounded
-   boxes with a brass dot, and no domino anywhere.
-
-   The board tiles already carried this fix, marked KEEP by whoever found
-   it there. The hand and the boneyard never got it. */
-.domino .dhalf{ width:100%; height:27px; flex:0 0 27px; }
-.domino .dhalf .pip i{ width:5px; height:5px; }
-.domino .dbar{ height:2px; margin:2px 1px; }
-.domino .dbar::after{
-  content:""; position:absolute; left:50%; top:50%; width:5px; height:5px;
-  border-radius:50%; transform:translate(-50%,-50%);
-  background:radial-gradient(circle at 36% 32%, var(--brass-lit), var(--brass) 60%, var(--brass-dim));
-  box-shadow:0 0 2px rgba(0,0,0,.5);
-}
-/* Face down is WOOD, and face up is bone — one rule for the whole app.
-   This used to be baize-stained: a green tile on a green table, which read
-   as a row of small green squares with no domino in them anywhere. The
-   cards had it right all along (see .card.back), so the tiles now wear the
-   same walnut and the same 45° stripe. What you cannot see is wood. */
-.domino.back{
-  background:
-    repeating-linear-gradient(45deg, rgba(0,0,0,.16) 0 5px, transparent 5px 10px),
-    linear-gradient(160deg, var(--wood-hi), var(--wood) 55%, var(--wood-lo));
-  border-color:rgba(0,0,0,.45);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.08), 0 3px 6px rgba(0,0,0,.45);
-}
+.domino .dhalf{ width:100%; height:31px; flex:0 0 31px; }
+.domino .dhalf .pip i{ width:7px; height:7px; }
+.domino .dbar{ height:2px; margin:1px; }
+/* Face down is WOOD, and face up is bone — one rule for the whole app: what
+   you cannot see is walnut, with the ბორჯღალი let into it. */
+.domino.back{ --face:url(../art/tile-back.webp); }
 .domino.back .dhalf .pip i{ display:none; }
-.domino.back .dbar{ background:linear-gradient(90deg,transparent,rgba(242,205,126,.3),transparent); }
-.domino.back .dbar::after{ background:rgba(242,205,126,.42); box-shadow:none; }
 
 /* ---------------- your hand ---------------- */
 .myhand{
   flex:0 0 auto; display:flex; justify-content:center; align-items:flex-end;
-  gap:5px; min-height:66px; flex-wrap:wrap; padding-top:2px;
+  gap:6px; min-height:78px; flex-wrap:wrap; padding:2px 0 5px;
 }
 .myhand .domino{ cursor:default; transition:transform .12s ease, box-shadow .12s ease; }
-.myhand .dhalf{ height:27px; flex-basis:27px; }
+.myhand .dhalf{ height:31px; flex-basis:31px; }
 
 /* A short phone in landscape has very little height — tighten everything so
    the hand can never be pushed off the bottom. */
 @media (max-height:400px){
   .stage{ padding:calc(4px + var(--safeT)) calc(8px + var(--safeR))
                   calc(4px + var(--safeB)) calc(8px + var(--safeL)); gap:2px; }
-  .myhand{ min-height:56px; gap:4px; }
-  .myhand .domino{ width:31px; height:58px; padding:2px; }
-  .myhand .dhalf{ height:23px; flex-basis:23px; }
-  .myhand .dhalf .pip i{ width:4px; height:4px; }
+  .myhand{ min-height:64px; gap:5px; }
+  .myhand .domino{ width:30px; height:60px; padding:2px; }
+  .myhand .dhalf{ height:26px; flex-basis:26px; }
+  .myhand .dhalf .pip i{ width:6px; height:6px; }
   .statusrow{ min-height:30px; gap:7px; }
   .msg{ font-size:11.5px; padding:2px 9px; max-width:40vw; }
   .foe{ gap:5px; padding:2px 8px 2px 2px; }
   .foe .ini{ width:20px; height:20px; font-size:11px; }
   .foe .nm{ font-size:11.5px; max-width:18vw; }
-  .foe .fan i{ width:10px; height:16px; margin-left:-5px; }
+  .foe .fan i{ width:10px; height:20px; margin-left:-4px; }
   .foe .cnt{ font-size:12px; }
 }
 @media (max-height:340px){
-  .myhand{ min-height:48px; }
-  .myhand .domino{ width:27px; height:52px; }
-  .myhand .dhalf{ height:20px; flex-basis:20px; }
+  .myhand{ min-height:56px; }
+  .myhand .domino{ width:26px; height:52px; }
+  .myhand .dhalf{ height:22px; flex-basis:22px; }
 }
 /* playable */
 .myhand .domino.legal{
   cursor:pointer;
   box-shadow:
-    inset 0 1px 0 rgba(255,255,255,.95),
-    0 0 0 2px rgba(74,208,125,.85),
-    0 4px 8px rgba(0,0,0,.42),
-    0 0 16px rgba(74,208,125,.22);
+    0 0 0 2px rgba(74,208,125,.9), 0 3px 0 2px rgba(74,208,125,.9),
+    0 7px 11px rgba(0,0,0,.42),
+    0 0 16px rgba(74,208,125,.28);
 }
 .myhand .domino.legal:hover{ transform:translateY(-9px); }
 /* Not "half see-through": a tile at .42 opacity over green baize borrows the
    baize, and a bone domino came out pale green. It stays opaque and goes
    into shadow instead — same reason the dice may never carry opacity. */
-.myhand .domino.dim{ filter:brightness(.62) saturate(.75); box-shadow:none; }
+.myhand .domino.dim{ filter:brightness(var(--dimB, .70)) saturate(1.05); box-shadow:none; }
 /* picked up, waiting for a spot */
 .myhand .domino.sel{
   transform:translateY(-12px);
   box-shadow:
-    inset 0 1px 0 rgba(255,255,255,.95),
-    0 0 0 3px var(--brass-lit),
-    0 10px 18px rgba(0,0,0,.5),
+    0 0 0 3px var(--brass-lit), 0 3px 0 3px var(--brass-lit),
+    0 16px 18px rgba(0,0,0,.5),
     0 0 22px rgba(242,205,126,.35);
 }
-/* tiles are dealt into the hand one after another */
-.myhand .domino.deal{ animation:dealIn .3s ease-out both; }
-@keyframes dealIn{
-  from{ transform:translateY(26px) scale(.9); opacity:0; }
-  to  { transform:translateY(0) scale(1); opacity:1; }
-}
-
 /* ---------------- where a tile may go ---------------- */
 .drop{
+  z-index:50;                 /* a place to go is never under a tile */
   position:absolute; border-radius:5px; cursor:pointer;
   border:2px dashed rgba(160,255,200,.75);
   background:rgba(74,208,125,.20);
@@ -574,9 +510,9 @@
 }
 /* the boneyard, laid out as it sits on the table */
 .bonegrid{ display:grid; grid-template-columns:repeat(7,1fr); gap:8px; justify-items:center; margin-top:6px; }
-.slot{ width:38px; height:74px; display:grid; place-items:center; }
+.slot{ width:38px; height:78px; display:grid; place-items:center; }
 .slot.empty{ border:2px dashed rgba(246,239,221,.14); border-radius:9px; }
-.bonegrid .domino{ width:38px; }
+.bonegrid .domino{ width:36px; }
 .bonegrid .domino.pick{ cursor:pointer; transition:transform .12s, box-shadow .12s; }
 .bonegrid .domino.pick:hover{
   transform:translateY(-7px);

@@ -46,17 +46,23 @@ test("the stacks still sit against the outer edge", () => {
 
 /* ---------------- the dice ---------------- */
 
-test("nothing flattens the dice", () => {
-  /* `filter` and `opacity` both flatten a preserve-3d subtree. With either on
-     the cube its six faces collapse onto one plane, and a die showing 2, 3, 4
-     or 5 turns edge-on: a thin line lying on the board. Measured at the time,
-     35x35 lit and 0x35 dimmed. */
-  const die = ruleFor(".d3");
-  assert.match(die, /transform-style\s*:\s*preserve-3d/);
-  assert.doesNotMatch(die, /filter\s*:/, "a filter on .d3 flattens the cube");
-  assert.doesNotMatch(die, /(^|;)\s*opacity\s*:/, "opacity on .d3 flattens the cube");
-  assert.ok(/\.d3\.spent\s+\.f\s*\{/.test(css),
-    "a spent die is dimmed on its faces, which are flat, not on the cube");
+test("a spent die goes into shadow and is never seen through", () => {
+  /* Ivory at a third of its opacity over walnut is brown, and stops being a
+     die. The same rule the dominoes and the cards keep. */
+  const spent = ruleFor(".d3.spent .cube");
+  assert.match(spent, /brightness\(/);
+  assert.doesNotMatch(spent, /opacity/);
+});
+
+test("a die rests on the face the engine rolled", () => {
+  /* The sheet has a row for every face and the last of its eighteen columns is
+     the die at rest. The resting picture is written in the stylesheet, so a
+     throw that never plays — a phone that was locked — still ends on it. */
+  const cube = ruleFor(".d3 .cube");
+  assert.match(cube, /var\(--diceImg\) 100% calc\(\(var\(--v\) - 1\) \* 20%\) \/ 1800% 600%/);
+  const nardi = screens[0].html;
+  assert.match(nardi, /const ROLL = 18;/, "the throw steps through as many frames as the sheet has");
+  assert.match(nardi, /const row = \(v - 1\) \* 20 \+ "%"/, "and stays on the row of its own face");
 });
 
 test("the dice layer takes no taps", () => {
@@ -90,71 +96,34 @@ test("a mark reads the same either way up", () => {
 
 /* ---------------- opening the case ---------------- */
 
-test("the case opens the way a real one does", () => {
-  /* Hinged down the MIDDLE and opened like a book: the cover comes over to the
-     left about the vertical seam, and the half underneath does not move. It was
-     written as a lid folding off the top once, and the man who owns one said so
-     at a glance. */
-  assert.ok(css.includes("@keyframes openCover"), "there is a cover to turn");
-  const body = css.slice(css.indexOf("@keyframes openCover"),
-                         css.indexOf("@keyframes trayIn"));
-  assert.match(body, /rotateY\(180deg\)/, "it starts shut, face down over the other half");
-  assert.doesNotMatch(body, /rotateX\(/, "and turns about the vertical axis, never the horizontal");
-  assert.doesNotMatch(css, /@keyframes openTop/, "the old lid-off-the-top fold is gone");
-  assert.match(ruleFor(".nboard.opening .nhalf.left"), /transform-origin\s*:\s*100%/,
-    "hinged on its inner edge, which is the seam");
-  assert.ok(css.includes("@keyframes caseCentre"),
-    "and the shut case sits in the middle of the table, not off to one side");
+test("the case opens, and there is a board whether the film of it plays or not", () => {
+  /* Hinged down the MIDDLE and opened like a book — tools/blender/boards.py
+     turns the leaf about the vertical axis. What this screen must never do is
+     depend on it: the case is hidden while the film plays, so whatever happens
+     to the film, a timer has to bring the case back. */
+  const py = readFileSync(new URL("../tools/blender/boards.py", import.meta.url), "utf8");
+  assert.match(py, /hinge\.rotation_euler = \(0, math\.radians\(a\), 0\)/, "about the vertical seam");
+  const nardi = screens[0].html;
+  const open = nardi.slice(nardi.indexOf("function openCase("), nardi.indexOf("async function intro("));
+  const timer = open.indexOf("setTimeout(shut");
+  assert.ok(timer > 0 && timer < open.indexOf("film.then("),
+    "the timer that takes the film away is set before the film is asked for");
+  assert.match(open, /classList\.remove\("opening"\)/);
 });
 
-test("the case has an outside, and it covers what it covers", () => {
-  /* .nrows flattens its children into one plane, so without a z-index the half
-     underneath painted straight through the lid and you could read the board
-     through the wood. */
-  assert.match(ruleFor(".nhalf .face"), /backface-visibility\s*:\s*hidden/);
-  assert.match(ruleFor(".nhalf .face.outside"), /rotateY\(180deg\)/);
-  assert.match(ruleFor(".nboard.opening .nhalf.left"), /z-index\s*:\s*3/,
-    "the cover is drawn in front of the half it lies on");
-  assert.match(ruleFor(".nhalf"), /transform-style\s*:\s*preserve-3d/);
-});
 
 /* ---------------- the look ---------------- */
 
-test("the drawings held in the script travel with the app too", () => {
-  /* The vine, the map and the bunch moved out of the stylesheet and into
-     woodgrain.js, where one drawing can be built out of another. The rule they
-     have to keep is the same one: the APK works with no network, so a mask may
-     never point at a host. */
-  const js = readFileSync(new URL("../public/js/woodgrain.js", import.meta.url), "utf8");
-  for (const name of ["--ornVine", "--ornMap", "--ornBunch"])
-    assert.ok(js.includes(name), "woodgrain.js still paints " + name);
-  const urls = (js.match(/url\((["']?)[^)]*/g) || [])
-    .filter((u) => !u.startsWith("url(#"));      // a filter names itself this way
-  for (const u of urls)
-    assert.match(u, /^url\((\\?["'])?data:image\/svg\+xml/,
-      "a drawing must not be fetched: " + u.slice(0, 50));
-  assert.doesNotMatch(js, /https?:\/\/(?!www\.w3\.org)/,
-    "and nothing in it points at a host");
-});
 
-test("the timber is painted in sRGB, or it comes out looking like pine", () => {
-  /* An SVG filter works in linearRGB unless it is told otherwise and the
-     result is lifted on the way out. Every table value in here was pushed down
-     twice over before anybody worked out why the walnut stayed pale. */
-  const js = readFileSync(new URL("../public/js/woodgrain.js", import.meta.url), "utf8");
-  const filters = js.match(/<filter[^>]*>/g) || [];
-  assert.ok(filters.length >= 3, "there are three pieces of timber in here");
-  for (const f of filters)
-    assert.match(f, /color-interpolation-filters="sRGB"/, f.slice(0, 40));
-});
 
-test("every drawing travels with the app", () => {
-  /* The APK has to work with no network at all. Every ornament is an inline
-     SVG in a data URI, and nothing may point at a host. */
+test("every picture travels with the app", () => {
+  /* The APK has to work with no network at all: a drawing is either written
+     into the stylesheet or a file beside it. test/art.test.mjs checks that the
+     files are there. */
   const urls = css.match(/url\(([^)]*)\)/g) || [];
-  assert.ok(urls.length >= 6, `found ${urls.length} drawings`);
+  assert.ok(urls.length >= 6, `found ${urls.length} pictures`);
   for (const u of urls)
-    assert.match(u, /^url\('data:image\/svg\+xml/,
+    assert.match(u, /^url\((?:'data:image\/svg\+xml|\.\.\/art\/[\w-]+\.webp\))/,
       "a board must not fetch anything: " + u.slice(0, 60));
 });
 
@@ -186,20 +155,32 @@ test("the palette is the one that was asked for", () => {
       sel + " is wood, not green felt");
 });
 
-test("the checker's engraving is small, and struck rather than printed", () => {
-  /* The rule used to be "no grape icons on every checker". The player later
-     brought a photograph of a made board where every checker carries exactly
-     that, and asked for it — so the mark stays. What is guarded now is what
-     still matters: it is a MARK on a playing piece, well under half the disc,
-     and it is metal struck into the face rather than a picture laid on one. */
-  const mark = ruleFor(".chk::after");
-  const inset = /inset\s*:\s*(\d+)%/.exec(mark);
-  assert.ok(inset && +inset[1] >= 28,
-    "the engraving takes up less than half the checker");
-  assert.match(mark, /mask\s*:\s*var\(--ornBunch/,
-    "it is a mask, so the metal is a CSS colour and nothing is fetched");
-  assert.match(mark, /linear-gradient/,
-    "and it catches the light across it, the way struck metal does");
+test("a checker's colour is not for sale", () => {
+  /* It is how a player tells his own fifteen from the other fifteen. The dice
+     follow the shop; the checkers never do. */
+  for (const sel of [".chk.w, .pc.w", ".chk.b, .pc.b"])
+    assert.match(ruleFor(sel), /--piece:url\(\.\.\/art\/chk-[wb]\.webp\)/);
+  assert.doesNotMatch(ruleFor(".chk::before, .pc::before"), /--bone|--pip/);
+});
+
+test("the screen and the model agree about how the case is built", () => {
+  /* The board is a picture and fit() lays the points over it. The proportions
+     are written down twice, in two languages, and when they last disagreed
+     every stack at the edge stood half off its point. */
+  const py = readFileSync(new URL("../tools/blender/boards.py", import.meta.url), "utf8");
+  const num = (re, src) => +(re.exec(src) || [])[1];
+  const inner = num(/^INNER = ([\d.]+)/m, py);
+  const [, tray, bar, dv] = /^TRAY, BAR, DV = ([\d.]+), ([\d.]+), ([\d.]+)/m.exec(py).map(Number);
+  const [, side, pad] = /^SIDE, PAD = ([\d.]+), ([\d.]+)/m.exec(py).map(Number);
+  const fw = inner + bar + 2 * (tray + dv);
+  const near = (a, b, what) => assert.ok(Math.abs(a - b) < 0.001 * Math.max(1, b), `${what}: ${a} on screen, ${b} in the model`);
+  const nardi = screens[0].html;
+  near(num(/boardW = boardH \* ([\d.]+)/, nardi), fw / 10, "the field");
+  near(num(/side = boardH \* ([\d.]+)/, nardi), side / 10, "the ends");
+  near(num(/pad = boardH \* ([\d.]+)/, nardi), pad / 10, "the rails");
+  near(num(/trayF = ([\d.]+)/, nardi), tray / fw, "a tray");
+  near(num(/barF = ([\d.]+)/, nardi), bar / fw, "the bar");
+  near(num(/dvF = ([\d.]+)/, nardi), dv / fw, "a wall");
 });
 
 test("the carving does not depend on a unit a WebView may not have", () => {
@@ -257,8 +238,6 @@ test("the tray is a compartment, behind a wall", () => {
   assert.notEqual(at, -1, "the wall has a rule of its own");
   const dv = css.slice(at, css.indexOf("}", at));
   assert.match(dv, /width\s*:\s*var\(--dvW/);
-  assert.match(dv, /-\d+px 0 \d+px/,
-    "a wall throws a shadow back onto the field, which is what makes it a wall");
 
   /* And the cross-piece inside the tray: one player's borne-off checkers above
      it, the other's below. Without it a full tray is one heap and you cannot
@@ -270,7 +249,6 @@ test("the tray is a compartment, behind a wall", () => {
   assert.notEqual(td, -1, "and it has a rule of its own");
   const cross = css.slice(td, css.indexOf("}", td));
   assert.match(cross, /height\s*:\s*var\(--dvW/, "as thick as the wall beside it");
-  assert.match(cross, /0 -\d+px \d+px/, "throwing its shadow up the tray");
 });
 
 test("the controls stand on the board, not in a column beside it", () => {

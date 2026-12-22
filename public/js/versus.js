@@ -245,7 +245,8 @@
     if (Array.isArray(o.scores) && o.scores.length >= 2) {
       const t = o.myTeam || 0;
       sc.textContent = o.scores[t] + " : " + o.scores[1 - t];
-    } else sc.textContent = "—";   // the word above already says who won
+    } else sc.textContent = "";    // the word above already says who won
+    el.querySelector(".vsMark").style.visibility = sc.textContent ? "" : "hidden";
 
     /* The coins are counted, not stated. A number that arrives already at its
        new value tells a player nothing about what just happened to it. */

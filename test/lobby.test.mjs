@@ -215,66 +215,41 @@ test("no game is represented by an emoji", () => {
     "a picker card is showing an emoji instead of a drawn mark");
 });
 
-test("the marks are made of the app's own materials, so a bought set shows in them", () => {
-  /* --bone-* is what the shop writes when a player buys a table. A mark
-     painted with fixed colours would be the one place their set does not
-     reach — and it is the first thing they look at. */
-  const lobbyCss = readFileSync(new URL("../public/css/lobby.css", import.meta.url), "utf8");
-  for (const sel of [".mcard{", ".nard .die{"]) {
-    const at = lobbyCss.indexOf(sel);
-    assert.notEqual(at, -1, "no " + sel);
-    assert.match(lobbyCss.slice(at, at + 400), /var\(--bone/,
-      sel + " is painted with a colour the shop cannot reach");
+test("the marks are pictures of the app's own pieces, so a bought set shows in them", () => {
+  /* The tiles and the dice are what the shop sells, and a mark that is the same
+     picture for everybody would be the one place a bought set does not reach —
+     and it is the first thing a player looks at. */
+  const mark = readFileSync(path.join(ROOT, "public/js/gamemark.js"), "utf8");
+  const theme = readFileSync(path.join(ROOT, "public/js/theme.js"), "utf8");
+  for (const [v, game] of [["--heroDomino", "domino"], ["--heroNardi", "nardi"]]) {
+    assert.ok(mark.includes("var(" + v + ")"), game + "'s mark is a picture the shop cannot reach");
+    assert.ok(theme.includes('"' + v + '"'), "nothing dresses " + game + "'s mark");
+    for (const skin of ["bone", "copper", "marble", "obsidian", "gold"])
+      assert.ok(readFileSync(path.join(ROOT, `public/art/hero-${game}-${skin}.webp`)).length > 5000,
+        `${game} has no picture in ${skin}`);
   }
+  for (const f of ["hero-bura.webp", "hero-joker.webp"]) assert.ok(mark.includes(f), f + " is on no card");
 });
 
-test("the jester is one drawing, not two", () => {
-  /* It is on ჯოკერი's cards and on ჯოკერი's mark. Drawn out twice it would
-     be corrected once. */
-  const jester = readFileSync(new URL("../public/js/jester.js", import.meta.url), "utf8");
-  assert.match(jester, /viewBox="0 0 100 132"/, "the drawing does not live in js/jester.js");
-  for (const f of ["joker.html", "index.html"]) {
+test("the deck is one picture, not one per screen", () => {
+  /* The jester was once drawn in three files, and would have been corrected in
+     one of them. */
+  for (const f of ["bura.html", "buraonline.html", "joker.html", "jokeronline.html"]) {
     const src = readFileSync(path.join(ROOT, "public", f), "utf8");
-    assert.match(src, /js\/jester\.js/, f + " does not load the shared drawing");
-    assert.doesNotMatch(src, /viewBox="0 0 100 132"/, f + " carries its own copy of it");
+    assert.match(src, /js\/cards\.js/, f + " does not load the shared deck");
+    assert.doesNotMatch(src, /function cardEl|<svg/, f + " draws cards of its own");
   }
 });
 
-test("shrinking the heading's mark cannot shrink the picker's", () => {
-  /* Each mark is drawn twice, and the short-screen rules mean only the big
-     one. Written unqualified they reached both: on a landscape phone the
-     picker's copies came out at four fifths of full size and un-centred,
-     spilling across the card and over its words. It looked like the marks
-     had broken; what had happened was one selector matching twice.
-
-     So inside those blocks, anything that resizes a mark must say .hero. */
-  const css = readFileSync(new URL("../public/css/lobby.css", import.meta.url), "utf8");
-  const parts = css.split("@media (max-height:");
-  assert.ok(parts.length >= 3, "the short-screen rules have gone");
-  const risky = /(^|[\s,>])(\.gameArt|\.tiles|\.tile|\.pips|\.mcard|\.nard)\b/;
-  const loose = [];
-  for (const part of parts.slice(1)) {
-    const body = part.slice(part.indexOf("{") + 1, part.indexOf("\n}"));
-    for (const line of body.split("\n")) {
-      const sel = line.split("{")[0];
-      if (!line.includes("{") || !risky.test(sel)) continue;
-      if (!sel.includes(".hero")) loose.push(sel.trim());
-    }
-  }
-  assert.deepEqual(loose, [],
-    "these resize every copy of a mark, including the small ones on the picker");
-});
-
-test("nothing writes a transform onto the picker's copy of a mark", () => {
-  /* That is what keeps it out of reach: the shrinking is done on the wrapper
-     and the mark's own transform is left alone, so a rule that sets one
-     elsewhere cannot land here and undo the centring. */
-  const css = readFileSync(new URL("../public/css/lobby.css", import.meta.url), "utf8");
-  const at = css.indexOf(".gMark > *{");
-  assert.notEqual(at, -1, "the picker no longer places its mark");
-  const body = css.slice(at, css.indexOf("}", at));
-  assert.doesNotMatch(body, /transform:/,
-    "the picker's mark carries a transform, which a later rule can overwrite");
-  assert.match(css.slice(css.indexOf(".gMark{"), at), /transform:scale\(/,
-    "nothing shrinks the picker's copy at all");
+test("a mark is sized by the box it is in, never by itself", () => {
+  /* Each is drawn twice, small on the picker and large by the heading. A rule
+     that resized the drawing reached both, and on a landscape phone the
+     picker's copies spilled over their own words. So the picture only ever
+     fills its box, and only the box is moved. */
+  const css = ["lobby.css", "ui.css"].map((f) =>
+    readFileSync(path.join(ROOT, "public/css", f), "utf8")).join("\n");
+  const rules = [...css.matchAll(/([^{}]*\.gameArt[^{}]*)\{([^{}]*)\}/g)];
+  assert.ok(rules.length, "nothing styles the marks");
+  for (const [, sel, body] of rules)
+    assert.doesNotMatch(body, /transform:|(?:^|[;\s])(?:width|height):(?!100%)/, sel.trim() + " resizes the picture itself");
 });

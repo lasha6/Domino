@@ -191,13 +191,26 @@ test("a legal move moves the board for both of them, and the turn ends when the 
     "and on Done it goes across the table");
 });
 
+/* A long table with its first checker already off the head. That one is forced
+   — all fifteen stand on one point — so it is not a move anybody can take back;
+   the second is the first real decision. A pair of sixes has none at all. */
+async function openedLong() {
+  for (;;) {
+    const cs = await boardTable("nardi", { variant: "long", target: 3 });
+    const me = cs.find((c) => c.last.side === c.last.seat);
+    me.emit("nRoll");
+    assert.ok(await until(() => me.last.dice));
+    if (me.last.dice[0] === 6 && me.last.dice[1] === 6) continue;
+    const was = JSON.stringify(me.last.pts);
+    me.emit("nMove", { from: 0, die: me.last.left[0] });
+    assert.ok(await until(() => JSON.stringify(me.last.pts) !== was));
+    return [me, cs.find((c) => c !== me)];
+  }
+}
+
 test("a move can be taken back, right up until the turn is finished", async () => {
-  const cs = await boardTable("nardi", { variant: "long", target: 3 });
-  const me = cs.find((c) => c.last.side === c.last.seat);
-  const you = cs.find((c) => c !== me);
-  me.emit("nRoll");
-  assert.ok(await until(() => me.last.dice));
-  assert.equal(me.last.undo, 0, "nothing to take back before anything is done");
+  const [me, you] = await openedLong();
+  assert.equal(me.last.undo, 0, "the first one off the head was never a decision");
 
   const opening = JSON.stringify(me.last.pts);
   me.emit("nMove", { from: 0, die: me.last.left[0] });
@@ -221,10 +234,7 @@ test("a finished turn cannot be reached back into", async () => {
   /* Undo is a rubber, not a time machine. Once Done has been pressed the pile
      of boards is thrown away, or a player could rub out the move that let the
      other one hit him. */
-  const cs = await boardTable("nardi", { variant: "long", target: 3 });
-  const me = cs.find((c) => c.last.side === c.last.seat);
-  me.emit("nRoll");
-  assert.ok(await until(() => me.last.dice));
+  const [me] = await openedLong();
   me.emit("nMove", { from: 0, die: me.last.left[0] });
   assert.ok(await until(() => me.last.undo === 1));
 
@@ -523,13 +533,13 @@ test("giving the turn up cannot fire twice for the same throw", () => {
 
 test("the server never leaves a player on a turn they cannot take", () => {
   const src = readFileSync(path.join(CWD, "server.js"), "utf8");
-  assert.match(src, /function nardiStuck\(room\)/, "the server has no such check");
+  assert.match(src, /function nardiStuck\(room, spent\)/, "the server has no such check");
   const adv = src.slice(src.indexOf("function nardiAdvance(room)"),
                         src.indexOf("function nardiBotTurn"));
   assert.match(adv, /if \(nardiStuck\(room\)\) return;/,
     "nardiAdvance can arm a clock on a turn nobody can take");
   // and the dice are shown BEFORE the turn is given up, or it looks skipped
-  const st = src.slice(src.indexOf("function nardiStuck(room)"),
+  const st = src.slice(src.indexOf("function nardiStuck(room, spent)"),
                        src.indexOf("function nardiAdvance(room)"));
   assert.ok(st.indexOf("pushState(room)") < st.indexOf("Nardi.endTurn"),
     "the dice come off the table before the player has seen them");

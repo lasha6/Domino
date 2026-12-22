@@ -298,7 +298,8 @@
   function canDraw(g) { return drawableCount(g) > 0; }
   function drawSlot(g, playerIdx, i) {
     if (!canDraw(g)) return null;          // last two are locked
-    const t = g.boneyard[i];
+    // a slot is a number on the table, and nothing else that indexes an array
+    const t = Number.isInteger(i) ? g.boneyard[i] : null;
     if (!t) return null;
     g.boneyard[i] = null;
     g.hands[playerIdx].push(t);

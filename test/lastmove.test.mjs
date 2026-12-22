@@ -117,7 +117,7 @@ test("the mark never swallows a tap, and never covers a piece", () => {
     const rule = board.slice(at, board.indexOf("}", at));
     assert.match(rule, /pointer-events:none/, sel + " would swallow taps meant for the board");
   }
-  assert.match(board, /\.npt\.lastMove \.tri, \.npt\.lastMove \.chk\{ position:relative; z-index:1; \}/,
+  assert.match(board, /\.npt\.lastMove \.tri, \.npt\.lastMove \.chk\{ z-index:1; \}/,
     "the checkers would be painted under the mark");
   assert.match(board, /\.dsq\.lastMove \.pc\{ z-index:1; \}/,
     "the draughtsmen would be painted under the mark");
