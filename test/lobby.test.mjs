@@ -253,3 +253,13 @@ test("a mark is sized by the box it is in, never by itself", () => {
   for (const [, sel, body] of rules)
     assert.doesNotMatch(body, /transform:|(?:^|[;\s])(?:width|height):(?!100%)/, sel.trim() + " resizes the picture itself");
 });
+
+test("the lobby's pictures are framed by what is in them, not by the shadow", () => {
+  /* A picture cropped to its shadow, which falls to one side, sits off centre;
+     and a picture wider than its panel loses a card's corner to the edge. */
+  const pack = readFileSync(path.join(ROOT, "tools/pack.py"), "utf8");
+  assert.match(pack, /save\(scale\(framed\(im\), 720\)/, "the pictures are not framed");
+  assert.match(pack, /v > 200\)\)\.getbbox\(\)/, "the frame is measured round the shadow again");
+  const css = readFileSync(path.join(ROOT, "public/css/lobby.css"), "utf8");
+  assert.match(css, /\.gMark\{[^}]*width:calc\(100% \+ 16px\)/, "the picture is wider than its panel");
+});

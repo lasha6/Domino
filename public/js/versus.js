@@ -196,7 +196,7 @@
     rWrap.className = "vsWrap vsEnd";
     rWrap.innerHTML =
       '<div class="vsCard">' +
-      '  <div class="vsVerdict"></div>' +
+      '  <div class="vsHead"><div class="vsVerdict"></div></div>' +
       '  <div class="vsRow">' +
       '    <div class="vsSide left"></div>' +
       '    <div class="vsMark"><span></span><b class="vsScore"></b><span></span></div>' +
@@ -229,6 +229,12 @@
     const el = resultBuild();
     const won = !!o.youWon;
     el.classList.toggle("weWon", won);
+    // the same picture the window under it carries: the cup, or the broken tile
+    const kind = o.draw ? "draw" : won ? "win" : "lose";
+    ["win", "lose", "draw"].forEach((k) => el.classList.toggle("rs-" + k, k === kind));
+    const head = el.querySelector(".vsHead"), was = head.querySelector(".rsArt");
+    if (was) was.remove();
+    if (global.Fx && Fx.art) head.insertBefore(Fx.art(kind), head.firstChild);
 
     const left = el.querySelector(".vsSide.left");
     const right = el.querySelector(".vsSide.right");

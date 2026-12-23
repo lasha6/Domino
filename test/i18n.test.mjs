@@ -241,3 +241,13 @@ test("everything the server says out loud can be read in English", () => {
   const bad = lines.filter((l) => /[ა-ჿ]/.test(I18N.t(l))).map((l) => l + "  →  " + I18N.t(l));
   assert.deepEqual(bad, [], "still Georgian, or half of it is:\n" + bad.join("\n"));
 });
+
+test("lines the screens put together are read whole as well", () => {
+  /* Each of these was half Georgian in an English game: a wider pattern caught
+     it first, or the dictionary only knew a piece of it. */
+  for (const line of ["მზადაა", "უკან", "ანგარიში 0 : 3", "ანგარიში 70 : 100 (მიზანი 75)", "+1 · ანგარიში 1 : 0",
+    "მარსი — +2 · ანგარიში 2 : 0", "შემდეგი პარტია", "უპასუხე (0/1)", "ჩამოდი (2)", "ჩამოდი",
+    "კომპიუტერმა გაჭრა", "კომპიუტერმა ვერ გაჭრა", "ქულა 39 : 81 · 1 ქულა", "ქულა 60 : 60 — არავინ იწერს",
+    "აიღე [1–4], მაინც არ ჯდება — აიღე კიდევ (9).", "კომპიუტერს დარჩა 12 ქულა → 10 (მრგვალდება ხუთამდე)"])
+    assert.doesNotMatch(I18N.t(line), /[\u10A0-\u10FF]/, line + " → " + I18N.t(line));
+});

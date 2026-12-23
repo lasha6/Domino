@@ -35,6 +35,20 @@ def save(im, name, q=86):
     im.save(os.path.join(OUT, name + ".webp"), quality=q, method=6, alpha_quality=92)
 
 
+# what a match ends with. The two halves of the broken tile keep one frame, so
+# that laid over each other they are the tile it was.
+def endings():
+    for names, w in ((("res-win",), 420), (("res-hand",), 340), (("res-draw",), 420), (("res-lose-t", "res-lose-b"), 220)):
+        ims = [load(f"results/{n}.png") for n in names]
+        bb = [im.getchannel("A").point(lambda v: 255 * (v > 6)).getbbox() for im in ims]
+        box = [min(b[0] for b in bb) - 4, min(b[1] for b in bb) - 4, max(b[2] for b in bb) + 4, max(b[3] for b in bb) + 4]
+        for n, im in zip(names, ims):
+            save(scale(im.crop(box), w), n, 88)
+
+
+endings()
+if "results" in sys.argv[3:]:
+    sys.exit()
 for k in SKINS:
     for o, w in (("h", 360), ("v", 180), ("sh", 360), ("sv", 180)):
         save(scale(load(f"domino/tile-{k}-{o}.png"), w), f"tile-{k}-{o}")
@@ -54,11 +68,38 @@ save(scale(load("boards/damka.png"), 1300), "damka", 82)
 for t in TABLES:
     save(load(f"boards/rim-{t}.png"), f"rim-{t}", 84)
 save(load("cards/cards.png"), "cards", 84)
-# the lobby's pictures: cut down to what is in them, so every one fills its place
+# The lobby's pictures. The THINGS in them are what has to sit in the middle and
+# clear of the edges, not their shadows: cropped to the shadow, which falls to one
+# side, the cards stood off centre and lost a corner to the edge of their panel.
+ROOM = .88                                    # how much of the width they take up
+def framed(im):
+    l, t, r, b = im.getchannel("A").point(lambda v: 255 * (v > 200)).getbbox()
+    w = round((r - l) / ROOM)
+    m = (w - (r - l)) // 2
+    h = b - t + 2 * round(m * 1.5)
+    # the shadow may reach the edge of the render itself; let it go before that
+    src = np.asarray(im, np.float32).copy()
+    src[..., 3] = np.maximum(src[..., 3] - 10, 0) * 255 / 245      # the last of a shadow is a haze with an outline
+    W, H = im.size
+    e = np.minimum(np.minimum(np.arange(H), np.arange(H)[::-1])[:, None], np.minimum(np.arange(W), np.arange(W)[::-1])[None, :])
+    e = np.clip(e / 70, 0, 1)
+    src[..., 3] *= np.maximum(np.clip((src[..., 3] - 170) / 60, 0, 1), e * e * (3 - 2 * e))
+    im = Image.fromarray(src.astype("uint8"), "RGBA")
+    out = Image.new("RGBA", (w, h))
+    out.paste(im, ((w - (r - l)) // 2 - l, (h - (b - t)) // 2 - t))
+    # and the shadow is gone before the picture is: no edge to it anywhere
+    a = np.asarray(out, np.float32).copy()
+    x = np.minimum(np.arange(w), np.arange(w)[::-1]) / m
+    y = np.minimum(np.arange(h), np.arange(h)[::-1]) / (m * 1.5)
+    k = np.clip(np.minimum.outer(y, x), 0, 1)
+    solid = np.clip((a[..., 3] - 170) / 60, 0, 1)
+    a[..., 3] *= np.maximum(solid, k * k * (3 - 2 * k))
+    return Image.fromarray(a.astype("uint8"), "RGBA")
+
+
 for p in sorted(glob.glob(os.path.join(SRC, "heroes/hero-*.png"))):
     im = Image.open(p).convert("RGBA")
-    im = im.crop(im.getchannel("A").point(lambda v: 255 * (v > 10)).getbbox())
-    save(scale(im, 720), os.path.basename(p)[:-4], 84)
+    save(scale(framed(im), 720), os.path.basename(p)[:-4], 84)
 
 # the cloth: short fibres lying every way, as light and shade only, so that the
 # shop's colour underneath is still the colour of the table

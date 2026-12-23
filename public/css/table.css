@@ -360,6 +360,17 @@
 
 .dhalf{ display:grid; grid-template-columns:repeat(3,1fr); grid-template-rows:repeat(3,1fr); }
 .dhalf .pip{ display:grid; place-items:center; }
+/* The dots of a tile on the board stand on half pixels, and it is the pixel
+   that wins: the middle one was drawn off centre. The cells are whole here, and
+   the half that is left over is a transform, which nothing rounds. */
+.bt .dhalf{ grid-template-columns:7px 8px 7px; grid-template-rows:7px 8px 7px; }
+.bt .dhalf .pip i{ transform:translate(var(--hx, 0), var(--hy, 0)); }
+.bt .dhalf .pip:nth-child(3n+1) i{ --hx:.5px; }        /* and the outer ones a touch in from the rim */
+.bt .dhalf .pip:nth-child(3n) i{ --hx:-.5px; }
+.bt .dhalf .pip:nth-child(-n+3) i{ --hy:.5px; }
+.bt .dhalf .pip:nth-child(n+7) i{ --hy:-.5px; }
+.bt .dhalf .pip:nth-child(3n+2) i{ --hx:.5px; justify-self:start; margin-left:1px; }
+.bt .dhalf .pip:nth-child(n+4):nth-child(-n+6) i{ --hy:.5px; align-self:start; margin-top:1px; }
 .dhalf .pip i{ width:5px; height:5px; background:var(--pipImg) center / 100% 100% no-repeat; }
 /* the groove and its pin are carved in the model; this only keeps their room */
 .dbar{ flex:none; }

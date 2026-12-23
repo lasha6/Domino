@@ -17,13 +17,16 @@ CAN = 3.                                  # lamp scale
 
 def tile(skin, horiz, spinner):
     reset(128)
-    hi, mid, lo, _ = SKINS[skin]
+    hi, mid, lo, ink = SKINS[skin]
     w, h = (5.2, 2.6) if horiz else (2.6, 5.2)
     m = bone(srgb(hi), srgb(mid), srgb(lo), .22 if skin in ("marble", "obsidian") else .30, skin == "marble")
     o = roundbox(w - .04, h - .04, T, .36, .13, m)
     br = brass()
     # the groove across the middle, and the pin through it
-    g = box(.085, 2.1, .1, None, (0, 0, T - .055)) if horiz else box(2.1, .085, .1, None, (0, 0, T - .055))
+    metal = skin in ("copper", "obsidian")
+    seam = material("ink", srgb(ink), .24, 1. if metal else 0., coat=.6)
+    o.data.materials.append(seam)
+    g = box(.10, 2.1, .1, seam, (0, 0, T - .055)) if horiz else box(2.1, .10, .1, seam, (0, 0, T - .055))
     cuts = [g]
     if spinner:
         x, y = w - .52, h - .52
@@ -31,6 +34,9 @@ def tile(skin, horiz, spinner):
             cuts.append(box(a + .10 * (a > b), b + .10 * (b > a), .1, None, (c, d, T - .055)))
         rail(x + .09, y + .09, .085, .05, br, (0, 0, T - .052))
     cut(o, cuts)
+    for k in o.modifiers:
+        if k.type == "BOOLEAN" and k.object == g:
+            k.material_mode = "TRANSFER"
     lathe([(0, .15), (.10, .14), (.17, .09), (.19, 0)], br, 48, (0, 0, T - .04))
     lamps(CAN)
     camera(w, h + LIP, 520 if horiz else 260, (0, LIP / 2))

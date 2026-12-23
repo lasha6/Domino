@@ -65,7 +65,10 @@
     <div class="modal">
       <h2 id="resultTitle"></h2>
       <p id="resultText"></p>
-      <button id="resultBtn"></button>
+      <div class="modalActions">
+        <button id="resultBtn"></button>
+        <button class="alt" onclick="location.href='index.html'">გასვლა</button>
+      </div>
     </div>
   </div>
 
@@ -287,7 +290,7 @@
       if (left.length) {
         const raw = Ozi.rawPoints ? Ozi.rawPoints(left) : left.reduce((n, t) => n + t[0] + t[1], 0);
         const rounded = Ozi.handPoints(left);
-        setMsg('კომპიუტერს დარჩა <b>' + raw + '</b> ქულა → <b>' + rounded + '</b> (მრგვალდება ხუთამდე)');
+        setMsg('კომპიუტერს დარჩა ' + raw + ' ქულა → ' + rounded + ' (მრგვალდება ხუთამდე)');
       }
       render();
       setTimeout(() => { revealHand = false; fn(); }, REVEAL_MS);
@@ -310,7 +313,7 @@
         }
       } else {
         const bonus=Ozi.handPoints(g.hands[1-winner]); g.scores[winner]+=bonus;
-        title=(winner===0?"შენ დაასრულე ხელი! 🎉":"კომპიუტერმა დაასრულა ხელი");
+        title=(winner===0?"შენ დაასრულე ხელი!":"კომპიუტერმა დაასრულა ხელი");
         text="მოწინააღმდეგის ხელი: +"+bonus+" ქულა."; lastWinner=winner;
       }
       g.round++; render();
@@ -326,18 +329,19 @@
           const champ = mr.champTeam;
           Sound.play(champ===0 ? "win" : "lose");
           if(champ===0) Fx.confetti(80, {spread:0.8});
-          showResult(champ===0?"🏆 შენ მოიგე თამაში!":"კომპიუტერმა მოიგო თამაში",
+          showResult(champ===0?"მოიგე!":"წააგე",
             "ანგარიში "+g.scores[0]+" : "+g.scores[1]+" (მიზანი "+g.target+")",
             "ახალი თამაში", startMatch, champ===0);
         } else {
-          showResult(riba ? "რიბა! 🔄" : title,
+          showResult(riba ? "რიბა!" : title,
             (mr.reason === "block"
                ? "მიზანი მიღწეულია, მაგრამ ხელი ბლოკით დასრულდა — ითამაშება დამატებითი ხელი. "
              : mr.reason === "level"
                ? "მიზანი მიღწეულია, მაგრამ ანგარიში თანაბარია — ითამაშება დამატებითი ხელი. "
                : text + " ")
             + "| ანგარიში "+g.scores[0]+" : "+g.scores[1],
-            "შემდეგი ხელი ▶", ()=>{ hideResult(); startRound(false); });
+            "შემდეგი ხელი ▶", ()=>{ hideResult(); startRound(false); },
+            riba || winner===null ? "draw" : winner===0 ? "hand" : "handLose");
         }
       });
     }
@@ -346,7 +350,7 @@
       document.getElementById("resultText").textContent=text;
       const b=document.getElementById("resultBtn"); b.textContent=btn; b.onclick=cb;
       document.getElementById("resultOverlay").classList.add("show");
-      if(won!==undefined) Fx.result(document.querySelector("#resultOverlay .modal"), won);
+      Fx.result(document.querySelector("#resultOverlay .modal"), won);
     }
     function hideResult(){ document.getElementById("resultOverlay").classList.remove("show"); }
 

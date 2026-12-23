@@ -501,3 +501,206 @@ body:has(.roomOverlay.show) .toast{ bottom:auto; top:10px; }
 .bezCard{ padding:0 5px; text-align:center; line-height:1.25; font-size:11px; }
 .emSay.mine::after{ display:none; }
 @media (max-width:760px){ .histPanel{ width:46%; } }
+/* the two quiet buttons end where the green one does */
+.gameView > .modes{ width:100%; }
+.gameView .mode{ flex:1 1 0; min-width:0; }
+@media (max-width:760px){ .gameView .mode{ padding:0 6px; font-size:12.5px; gap:5px; } .gameView > .modes{ gap:7px; } }
+
+/* ---------------- the small things ---------------- */
+@media (max-width:760px){ .turnpill.ended{ display:none; } }   /* the message says it */
+/* partners stand in one column, clear of each other */
+.vsSide{ width:fit-content; max-width:100%; justify-self:center; gap:clamp(12px, 3.6vh, 22px); }
+.vsSide.left{ align-items:flex-start; } .vsSide.right{ align-items:flex-end; }
+.vsWho b{ line-height:1.45; }
+.vsWho i{ line-height:1.35; }
+/* the level: its words on one line, and the bar under all of them */
+.resultLevel{ flex-wrap:wrap; justify-content:space-between; row-gap:7px; }
+.resultLevel .profBar{ flex:1 0 100%; order:3; }
+#resultBody .jkTable{ table-layout:fixed; }
+#resultBody .jkTable td:first-child{ width:34px; text-align:right; }
+#resultBody .jkTable td:nth-child(2){ text-align:left; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#resultBody .jkTable td.pts{ width:76px; }
+.achRow + .achRow{ margin-top:7px; }
+.codeInput::placeholder{ text-transform:none; letter-spacing:1px; }
+@media (min-width:1200px) and (min-height:700px){ .seatBox.left .who, .seatBox.right .who{ max-width:150px; } }
+/* a table still waiting: the row of games makes room for the strip */
+@media (max-height:420px){
+  .backTable.show ~ .center:not(.gameView){ top:54px; }
+  .backTable.show ~ .center .games{ height:min(54vh, 430px); margin-top:0; }
+}
+/* small to look at, not to touch */
+.cur .plus{ box-sizing:content-box; border:5px solid transparent; background-clip:padding-box; margin:-5px; }
+/* a big screen gets a hand to match it */
+@media (min-height:900px) and (min-width:1200px){
+  .myhand .domino{ width:62px; height:124px; padding:6px; }
+  .myhand .dhalf{ height:54px; flex-basis:54px; }
+  .myhand .dhalf .pip i{ width:12px; height:12px; }
+}
+/* four at a big table: what is played is as large as what is held, or nearly */
+@media (min-height:600px) and (min-width:900px){
+  #trick.four:not(.cross) .trickRow .card{ width:76px; height:114px; }
+  #trick.four:not(.cross) .trickRow.answer{ margin-top:-76px; margin-left:26px; }
+  .btable.four:not(.jk) .seatBox .card.small{ width:52px; height:78px; }
+}
+@media (max-height:420px){ .bhand .card.sel{ transform:translateY(-7px); } }
+/* the level stands beside the bar without pushing it off the middle */
+.vsXp{ position:relative; }
+.vsXp em{ position:absolute; left:calc(100% + 10px); top:50%; transform:translateY(-50%); white-space:nowrap; }
+#resultBody .jkTable{ width:min(320px, 100%); margin-inline:auto; }
+#resultOverlay .modal:has(#resultBody){ max-width:440px; }
+/* a card picked up stops short of the buttons above it */
+@media (min-height:421px){ .bhand .card.sel{ transform:translateY(-9px); } }
+
+/* ---------------- how it ended (js/fx.js) ----------------
+   A result is felt before it is read: gold and light for a win, a tile that
+   lands and breaks for a loss, with the colour going out of the table behind
+   it. Same window, same buttons, in every game. */
+.overlay.rs{ transition:opacity .17s ease-out, display .17s allow-discrete; }
+.overlay.rs-win{ background:radial-gradient(75% 90% at 50% 45%, rgba(122,84,18,.50), rgba(10,14,6,.86) 78%); }
+.overlay.rs-hand{ background:radial-gradient(70% 85% at 50% 45%, rgba(84,66,22,.40), rgba(4,14,8,.76) 78%); }
+.overlay.rs-lose{ background:radial-gradient(80% 95% at 50% 40%, rgba(30,40,54,.55), rgba(4,6,10,.92) 80%);
+  -webkit-backdrop-filter:blur(7px) grayscale(.9) brightness(.7); backdrop-filter:blur(7px) grayscale(.9) brightness(.7); }
+.overlay.rs-handLose{ background:rgba(8,13,18,.72);
+  -webkit-backdrop-filter:blur(6px) grayscale(.55); backdrop-filter:blur(6px) grayscale(.55); }
+
+.modal.rs{
+  --glow:rgba(242,205,126,.55); --edge:rgba(242,205,126,.42);
+  position:relative; overflow:visible; isolation:isolate;
+  display:grid; grid-template-columns:auto minmax(0, 1fr); align-items:center; column-gap:clamp(14px, 3vw, 30px);
+  width:min(600px, 94vw); max-width:94vw; padding:16px 26px 16px 20px;
+  box-shadow:inset 0 0 0 1px var(--edge), inset 0 1px 0 rgba(255,255,255,.16), 0 30px 80px rgba(0,0,0,.65), 0 0 70px -14px var(--glow);
+  animation:rsIn .5s cubic-bezier(.2,1.35,.4,1) both;
+}
+.modal.rs-win{ background:linear-gradient(165deg, #1b5a37 0%, #103d26 45%, #2c2609 125%); }
+.modal.rs-hand{ --glow:rgba(242,205,126,.28); --edge:rgba(242,205,126,.26); }
+.modal.rs-draw{ --glow:rgba(150,200,220,.25); --edge:rgba(200,220,230,.22); }
+.modal.rs-lose, .modal.rs-handLose{
+  --glow:rgba(0,0,0,0); --edge:rgba(190,205,220,.16);
+  background:linear-gradient(170deg, #2b3440, #151b22 70%);
+}
+.modal.rs-lose{ animation:rsIn .34s ease-out both, rsThud .5s ease-out .42s; }
+@keyframes rsIn{ from{ opacity:0; transform:translateY(24px) scale(.9); } }
+@keyframes rsThud{ 0%,100%{ transform:none; } 18%{ transform:translate(-5px,4px) rotate(-.4deg); } 42%{ transform:translate(4px,-2px) rotate(.3deg); } 70%{ transform:translate(-2px,1px); } }
+
+/* the words */
+.rsBody{ min-width:0; }
+.modal.rs h2{
+  font-size:clamp(32px, 10vh, 52px); line-height:1.3; margin:0; padding:0 .08em; text-wrap:balance;
+  background:linear-gradient(180deg, #fff6d8 12%, #f6d27c 48%, #c78a2a 88%); -webkit-background-clip:text; background-clip:text; color:transparent;
+  filter:drop-shadow(0 2px 0 rgba(0,0,0,.45)) drop-shadow(0 0 18px rgba(242,205,126,.28));
+}
+.modal.rs-hand h2, .modal.rs-handLose h2, .modal.rs-draw h2{ font-size:clamp(21px, 5.8vh, 32px); }
+.modal.rs-lose h2, .modal.rs-handLose h2, .modal.rs-draw h2{
+  background-image:linear-gradient(180deg, #fff 10%, #cfd9e2 50%, #8b9aa8 92%); filter:drop-shadow(0 2px 0 rgba(0,0,0,.5));
+}
+.rsWord{ font-size:clamp(13px, 3.3vh, 17px); line-height:1.4; color:var(--cream); margin:4px 0 7px; }
+.rs-lose .rsWord{ color:#c3ced8; }
+.rsWord:empty{ display:none; }
+.modal.rs p{ margin:4px 0 11px; font-variant-numeric:tabular-nums; }
+.modal.rs-lose p, .modal.rs-handLose p{ color:#a9b5c0; }
+.modal.rs .modalActions{ flex-wrap:wrap; }
+.modal.rs button{ min-width:min(140px, 100%); }
+.overlay.show .modal.rs > .rsArt, .overlay.show .modal.rs > .rsBody{ animation:none; }
+.overlay.show .rsBody > *{ animation:rise .42s var(--ease) both; }
+.overlay.show .rsBody > h2{ animation:rsWordIn .55s cubic-bezier(.2,1.6,.4,1) .2s both; }
+.overlay.show .rsBody > :nth-child(2){ animation-delay:.42s; }
+.overlay.show .rsBody > :nth-child(3){ animation-delay:.52s; }
+.overlay.show .rsBody > :nth-child(n+4){ animation-delay:.62s; }
+/* a loss is said after the tile has broken, not over it */
+.overlay.show .rs-lose .rsBody > h2{ animation:rise .5s var(--ease) .6s both; }
+.overlay.show .rs-lose .rsBody > :nth-child(2){ animation-delay:.78s; }
+.overlay.show .rs-lose .rsBody > :nth-child(3){ animation-delay:.88s; }
+.overlay.show .rs-lose .rsBody > :nth-child(n+4){ animation-delay:.8s; }
+@keyframes rsWordIn{ from{ opacity:0; transform:scale(1.7); } }
+
+/* the picture: --u is the side of the square it stands in */
+.rsArt{ --u:clamp(120px, 42vh, 210px); position:relative; width:var(--u); height:var(--u); pointer-events:none; }
+.rs-hand .rsArt, .rs-handLose .rsArt{ --u:clamp(104px, 34vh, 170px); }
+.rs-lose .rsArt{ --u:clamp(112px, 38vh, 200px); }
+.rsThing{ position:absolute; inset:0; filter:drop-shadow(0 12px 12px rgba(0,0,0,.45)); }
+.rsPic{ position:absolute; inset:0; width:100%; height:100%; object-fit:contain; display:block; }
+.rsRays{
+  position:absolute; left:50%; top:46%; width:250%; aspect-ratio:1; margin:-125% 0 0 -125%; z-index:-1; border-radius:50%;
+  background:repeating-conic-gradient(rgba(255,222,140,.34) 0 7deg, rgba(255,222,140,0) 13deg 24deg, rgba(255,222,140,.34) 30deg);
+  -webkit-mask:radial-gradient(closest-side, #000 12%, rgba(0,0,0,.55) 45%, transparent 96%); mask:radial-gradient(closest-side, #000 12%, rgba(0,0,0,.55) 45%, transparent 96%);
+  animation:rsTurn 48s linear infinite, rsRaysIn .9s ease-out both;
+}
+.rs-hand > .rsRays{ opacity:.55; width:190%; margin:-95% 0 0 -95%; }
+.rs-lose > .rsRays, .rs-handLose > .rsRays, .rs-draw > .rsRays{ display:none; }
+@keyframes rsTurn{ to{ rotate:360deg; } }
+@keyframes rsRaysIn{ from{ scale:.2; opacity:0; } }
+
+/* the cup comes up from below, settles, and the light runs over it */
+.rs-win > .rsThing{ animation:rsCup .85s cubic-bezier(.2,1.45,.4,1) .08s both, rsFloat 3.6s ease-in-out 1s infinite; }
+.rs-hand > .rsThing{ animation:rsMedal .9s cubic-bezier(.2,1.2,.4,1) .06s both; }
+.rs-draw > .rsThing{ animation:rsCup .7s ease-out both; }
+@keyframes rsCup{ from{ opacity:0; transform:translateY(55%) scale(.4) rotate(-9deg); } }
+@keyframes rsFloat{ 50%{ translate:0 -3.5%; } }
+@keyframes rsMedal{ from{ opacity:0; transform:scale(.3) rotateY(-540deg); } }
+.rs-win > .rsThing::after, .rs-hand > .rsThing::after{
+  content:""; position:absolute; inset:0;
+  background:linear-gradient(105deg, transparent 42%, rgba(255,250,225,.85) 50%, transparent 58%) 130% 0/260% 100% no-repeat;
+  -webkit-mask:url(../art/res-win.webp) center/contain no-repeat; mask:url(../art/res-win.webp) center/contain no-repeat;
+  animation:rsShine 3.6s ease-in-out .9s infinite both;
+}
+.rs-hand > .rsThing::after{ -webkit-mask-image:url(../art/res-hand.webp); mask-image:url(../art/res-hand.webp); animation-iteration-count:1; }
+@keyframes rsShine{ 0%{ background-position:130% 0; } 38%,100%{ background-position:-40% 0; } }
+
+/* the tile lands at .4s and gives way at .46s — the sound knows the time */
+.rs-lose > .rsThing, .rs-handLose > .rsThing{ animation:rsDrop .42s cubic-bezier(.5,0,.9,.6) both; }
+@keyframes rsDrop{ from{ opacity:0; transform:translateY(-130%) rotate(-16deg); } 30%{ opacity:1; } }
+.rs-lose .p0{ transform-origin:50% 45%; animation:rsHalfT .75s cubic-bezier(.2,.9,.3,1) .46s forwards; }
+.rs-lose .p1{ transform-origin:50% 75%; animation:rsHalfB .75s cubic-bezier(.2,.9,.3,1) .46s forwards; }
+@keyframes rsHalfT{ to{ transform:translate(-9%, -3%) rotate(-15deg); } }
+@keyframes rsHalfB{ to{ transform:translate(12%, 3%) rotate(17deg); } }
+.rs-handLose .p0{ animation:rsCrackT .3s ease-out .46s forwards; transform-origin:0 60%; }
+.rs-handLose .p1{ animation:rsCrackB .3s ease-out .46s forwards; transform-origin:0 60%; }
+@keyframes rsCrackT{ to{ transform:rotate(-2.4deg); } }
+@keyframes rsCrackB{ to{ transform:rotate(2.4deg); } }
+
+/* sparks off the cup, splinters off the tile */
+.rsBit{
+  position:absolute; left:50%; top:46%; width:calc(8px * var(--s)); height:calc(8px * var(--s)); margin:-4px; opacity:0;
+  background:radial-gradient(circle, #fff8dc 0 22%, #f7cf6e 45%, rgba(247,207,110,0) 70%); border-radius:50%;
+  animation:rsSpark 1.25s ease-out calc(.34s + var(--w)) both;
+}
+@keyframes rsSpark{ 0%{ opacity:0; transform:none; } 12%{ opacity:1; }
+  100%{ opacity:0; transform:translate(calc(var(--u) * var(--x) / 100), calc(var(--u) * var(--y) / 100)) scale(.4); } }
+.rs-lose > .rsBit{
+  top:58%; border-radius:1px; background:linear-gradient(135deg, #f6ecd2, #b7a279); clip-path:polygon(0 30%, 60% 0, 100% 70%, 35% 100%);
+  animation:rsChip .95s cubic-bezier(.3,.2,.7,1) calc(.46s + var(--w) / 5) both;
+}
+@keyframes rsChip{ 0%{ opacity:0; transform:none; } 5%{ opacity:1; }
+  45%{ transform:translate(calc(var(--u) * var(--x) / 170), calc(var(--u) * var(--y) / 260)) rotate(var(--r)); }
+  85%{ opacity:1; } 100%{ opacity:0; transform:translate(calc(var(--u) * var(--x) / 110), calc(var(--u) * .5)) rotate(calc(var(--r) * 2)); } }
+
+/* room to stand: the cup rises out of the top of the window */
+@media (min-height:600px){
+  .modal.rs{ display:block; width:min(480px, 94vw); padding:0 34px 26px; margin-top:12vh; }
+  .modal.rs .rsArt{ --u:clamp(200px, 32vh, 290px); margin:calc(var(--u) * -.46) auto 4px; }
+  .modal.rs-hand .rsArt, .modal.rs-handLose .rsArt{ --u:clamp(160px, 25vh, 220px); }
+}
+/* the tall table of a ჯოკერი result */
+#resultOverlay .modal.rs:has(#resultBody){ max-width:min(640px, 94vw); }
+@media (max-height:420px){
+  .modal.rs{ padding:10px 20px 10px 14px; }
+  .modal.rs:has(#resultBody) .rsWord{ display:none; }
+  .modal.rs #resultBody .jkTable{ margin-block:2px 4px; }
+}
+
+/* online: the same picture on the card that comes first */
+.vsHead{ display:flex; align-items:center; justify-content:center; gap:clamp(10px, 2.4vw, 22px); }
+.vsWrap .vsHead .rsArt{ --u:clamp(76px, 25vh, 210px); margin:0; }
+.vsHead .vsVerdict{ font-size:clamp(30px, 10vh, 66px); }
+.vsWrap{ overflow:hidden; }
+.vsWrap:not(.show) *{ animation-play-state:paused; }
+.vsWrap.rs-win{ background:radial-gradient(80% 95% at 50% 35%, rgba(110,78,20,.92), rgba(8,14,7,.985) 75%); }
+.vsWrap.rs-lose{ background:radial-gradient(80% 95% at 50% 35%, rgba(42,52,66,.95), rgba(6,8,12,.985) 75%); }
+.vsWrap .vsCard{ isolation:isolate; }
+@media (min-height:700px){ .vsHead{ flex-direction:column; gap:4px; } }
+.confetti{ z-index:75; }
+
+@media (prefers-reduced-motion:reduce){
+  .modal.rs, .rsArt *, .rsThing::after, .overlay.show .rsBody > *{ animation-duration:1ms !important; animation-delay:0s !important; animation-iteration-count:1 !important; }
+  .rsBit{ display:none; }
+}

@@ -153,6 +153,7 @@
     "დათმობა": "Concede",
     "რაუნდი": "Round",
     "შემდეგი რაუნდი": "Next round",
+    "შემდეგი პარტია": "Next game",
     "ვარ — სწორი": "Var — right",
     "ზუსტად": "Exactly",
     "კომპიუტერმა მიიღო": "The computer accepted",
@@ -332,6 +333,18 @@
     "მოწინააღმდეგე წყვილმა მოიგო": "The other pair won",
     "მატჩი წაგებულია": "The match is lost",
     "წააგე": "You lost",
+    "წააგეთ": "You lost",
+    "თქვენ მოიგეთ!": "You won!",
+    "რაუნდი შენია": "The round is yours",
+    "შენ დაასრულე ხელი!": "You finished the hand!",
+    "რიბა!": "Riba!",
+    "ოსტატურად ითამაშე!": "Masterfully played!",
+    "დღეს შენი დღეა!": "Today is your day!",
+    "მაგიდა შენია!": "The table is yours!",
+    "შემდეგი შენი იქნება!": "The next one is yours!",
+    "ოსტატებიც აგებენ": "Even masters lose",
+    "ბედი შემოტრიალდება": "Luck will turn",
+    "ძალები თანაბარია": "Evenly matched",
     "(მრგვალდება ხუთამდე)": "(rounded up to five)",
     "ხელში დარჩა —": "Left in hand —",
     "მიზანი მიღწეულია, მაგრამ ხელი ბლოკით დასრულდა — ითამაშება დამატებითი ხელი.":
@@ -388,6 +401,8 @@
     "შენ ხარ დილერი —": "You are the dealer —",
     "აკრძალულია": "is not allowed",
     "უპასუხე (": "Answer (",
+    "მზადაა": "Done", "უკან": "Undo",
+    "კომპიუტერმა გაჭრა": "The computer beat it", "კომპიუტერმა ვერ გაჭრა": "The computer could not beat it",
 
     // --- who you are, and the profile ---
     "შენ ვინ ხარ": "Who are you", "რა გქვია?": "What is your name?",
@@ -638,6 +653,21 @@
   const who = (n) => (PEOPLE.test(n) && online() ? n : one(n));
 
   const PATTERNS = [
+    // a pair at a table against the computer: "შენ + ნინო"
+    [/^(შენ|გიორგი|დათო|ნინო) \+ (შენ|გიორგი|დათო|ნინო)$/, (m) => `${one(m[1])} + ${one(m[2])}`],
+    // these come before the general "name: number" and "somebody did" below
+    [/^ანგარიში (-?\d+) : (-?\d+)$/, (m) => `Score ${m[1]} : ${m[2]}`],
+    [/^ანგარიში (-?\d+) : (-?\d+) \(მიზანი (\d+)\)$/, (m) => `Score ${m[1]} : ${m[2]} (target ${m[3]})`],
+    [/^(?:(.+) — )?\+(\d+) · ანგარიში (\d+) : (\d+)$/, (m) =>
+      `${m[1] ? one(m[1]) + " — " : ""}+${m[2]} · Score ${m[3]} : ${m[4]}`],
+    [/^ქულა (\d+) : (\d+) · (\d+) ქულა$/, (m) => `Points ${m[1]} : ${m[2]} · worth ${m[3]}`],
+    [/^ქულა (\d+) : (\d+) — არავინ იწერს$/, (m) => `Points ${m[1]} : ${m[2]} — nobody scores`],
+    [/^უპასუხე \((\d+)\/(\d+)\)$/, (m) => `Answer (${m[1]}/${m[2]})`],
+    [/^ჩამოდი \((\d+)\)$/, (m) => `Lead (${m[1]})`],
+    [/^აიღე \[(.+)\], მაინც არ ჯდება — აიღე კიდევ \((\d+)\)\.$/, (m) =>
+      `You drew [${m[1]}] and it still does not fit — draw again (${m[2]}).`],
+    [/^კომპიუტერს დარჩა (\d+) ქულა → (\d+) \(მრგვალდება ხუთამდე\)$/, (m) =>
+      `The computer was left with ${m[1]} → ${m[2]} (rounded to five)`],
     [/^(🪙 )?([+-]?\d+) \(ბალანსი ([\d,]+)\)$/, (m) => `${m[1] || ""}${m[2]} (balance ${m[3]})`],
     [/^ანგარიში (\d+) : (\d+) ·( 🪙)?(?: ([+-]?\d+))?(?: \(ბალანსი ([\d,]+)\))?$/, (m) =>
       `Score ${m[1]} : ${m[2]} ·${m[3] || ""}${m[4] ? " " + m[4] : ""}${m[5] ? ` (balance ${m[5]})` : ""}`],

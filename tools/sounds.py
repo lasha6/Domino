@@ -277,6 +277,15 @@ put(y, strike([(74, .22, 1.), (51, .3, 1.)], [(38, .3, 1.), (96, .12, .6)], 3., 
 n = int(SR * .5); put(y, band(rng.standard_normal(n), 60, 900) * np.exp(-np.arange(n) / SR / .09), 0, .35)
 save("boom", y, .7, .3, .5, .3)
 
+y = blank(.9)                           # a tile gives way: the snap, splinters after it, two halves coming to rest
+put(y, strike(BONE, TABLE, .12, 1.6, .9), 0, 1.)
+put(y, strike([(1250, .012, 1.), (1980, .009, .9), (3300, .005, .6)], TABLE, .10, 1.4, .3), .004, .9)
+for k in range(9):
+    put(y, strike(DIE, TABLE, .14, .7, .1, .1), .02 + .05 * rng.random() + .012 * k, .34 * .82 ** k)
+put(y, strike(BONE, TABLE, .3, .8, 1.), .21, .5)
+put(y, strike(BONE, TABLE, .34, .6, .8), .30, .3)
+save("crack", y, .8, .24, .34, .3)
+
 # the long ones travel as mp3; a knock stays a wav, because an mp3 has a few
 # hundredths of silence in front of it and a knock that is late is a bug
 LONG = "wash boardOpen shuffle score diceDouble boom handWin handLose win lose".split()

@@ -264,9 +264,9 @@
       Sound.play(youWon ? "win" : "lose");
       if (youWon) Fx.confetti(80);
       const t = myTeam || 0;
-      showResult(youWon ? "🏆 შენ მოიგე!" : "წააგე",
+      showResult(youWon ? "მოიგე!" : "წააგე",
         (scores ? "ანგარიში " + scores[t] + " : " + scores[1 - t] : "")
-        + (settled ? " · " + (settled.delta > 0 ? "🪙 +" : "🪙 ") + settled.delta : ""), youWon);
+        + (settled ? (scores ? " · " : "") + (settled.delta > 0 ? "🪙 +" : "🪙 ") + settled.delta : ""), youWon);
     });
 
     /* ---------------- drawing ---------------- */
@@ -366,7 +366,7 @@
       const mine = st.reveal.points[myTeam], theirs = st.reveal.points[1 - myTeam];
       const iWon = st.reveal.winner === myTeam;
       document.getElementById("roundTitle").textContent =
-        st.reveal.winner == null ? "ყაიმი" : iWon ? "🏆 რაუნდი შენია" : "რაუნდი წაგებულია";
+        st.reveal.winner == null ? "ყაიმი" : iWon ? "რაუნდი შენია" : "რაუნდი წაგებულია";
       document.getElementById("roundWhy").textContent =
         st.reveal.why + (st.reveal.winner == null ? " — არავინ იწერს"
                                                   : " · " + st.reveal.worth + " ქულა");
@@ -377,7 +377,11 @@
       document.getElementById("roundNext").textContent =
         st.phase === "over" ? "მატჩი დასრულდა" : "შემდეგი რაუნდი იწყება…";
       ov.classList.add("show");
-      if (key !== revealKey) { revealKey = key; Sound.play(iWon ? "handWin" : "handLose"); }
+      if (key !== revealKey) {
+        revealKey = key; Sound.play(iWon ? "handWin" : "handLose");
+        Fx.result(ov.querySelector(".modal"), st.reveal.winner == null ? "draw" : iWon ? "hand" : "handLose");
+        if (iWon) Fx.cheer();
+      }
     }
 
     function paintWaiting(st){

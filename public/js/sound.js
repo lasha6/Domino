@@ -59,9 +59,10 @@
     card: ["card", 4, 1], deal: ["deal", 3, 1], shuffle: ["shuffle", 1, .85],
     score: ["score", 1, .7], turn: ["turn", 1, .8], warn: ["warn", 1, .8], tick: ["tick", 1, .8], boom: ["boom", 1, .9],
     tap: ["tap", 1, .8], handWin: ["handWin", 1, .85], handLose: ["handLose", 1, .8], win: ["win", 1, .95], lose: ["lose", 1, .85],
+    crack: ["crack", 1, .9],
   };
   const LONG = ["wash", "boardOpen", "shuffle", "score", "diceDouble", "boom", "handWin", "handLose", "win", "lose"];
-  const COMMON = ["tap", "turn", "warn", "tick", "boom", "score", "handWin", "handLose", "win", "lose"];
+  const COMMON = ["tap", "turn", "warn", "tick", "boom", "score", "handWin", "handLose", "win", "lose", "crack"];
   const TABLES = {
     bone: ["place", "draw", "wash"],
     wood: ["checker", "lay", "take", "boardOpen", "diceShake", "diceLand", "diceDouble"],
@@ -185,6 +186,7 @@
     diceLand() { [[0, 1], [0.085, 0.55], [0.155, 0.28]].forEach(([t, v]) => noise(0.055, 2600 - t * 3000, 1.3, 0.42 * v, 9, t)); },
     diceDouble() { tone(988, 0.16, 0.18, "triangle", 0.02); tone(1319, 0.22, 0.14, "sine", 0.1); },
     boardOpen() { noise(0.30, 420, 0.8, 0.10, 3, 0.1); noise(0.16, 260, 0.7, 0.34, 5, 1.4); },
+    crack() { noise(0.09, 1700, 0.8, 0.5, 6); knock(1300, 1); noise(0.04, 3200, 1.2, 0.2, 9, 0.07); },
     tap() { noise(0.03, 2600, 1.6, 0.18, 12); },
   };
 

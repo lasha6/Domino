@@ -155,7 +155,7 @@
   background:linear-gradient(105deg, transparent 42%, rgba(255,255,255,.13) 50%, transparent 58%);
   transform:translateX(-100%);
 }
-.gMark{ position:relative; flex:1 1 0; min-height:0; width:112%; transform:scale(1); transition:transform .4s var(--ease); }
+.gMark{ position:relative; flex:1 1 0; min-height:0; width:calc(100% + 16px); transform:scale(1); transition:transform .4s var(--ease); }
 .gName{ font-size:clamp(17px, 4.4vh, 29px); line-height:1.1; font-weight:700; font-family:var(--font-display); }
 .gSub{ font-size:clamp(11px, 2vh, 14px); line-height:1.25; color:var(--cream-dim); }
 @media (hover:hover){
@@ -170,7 +170,7 @@
    not above them. The order of the buttons is the same in every game. */
 .gameView{
   display:grid; align-content:center; justify-content:center; justify-items:start;
-  grid-template-columns:minmax(0, 46%) minmax(260px, 420px);
+  grid-template-columns:minmax(0, 46%) clamp(260px, 47%, 420px);
   grid-template-rows:1fr auto auto auto auto 1fr;
   column-gap:clamp(20px, 4vw, 70px); row-gap:0;
 }
@@ -202,7 +202,7 @@
 .modes{ display:grid; grid-template-columns:1fr 1fr; gap:10px; width:100%; margin-top:clamp(9px, 1.8vh, 14px); }
 
 /* the way back to the list, clear of the bar above */
-.gameView > .backGame{ position:absolute; grid-area:1 / 1 / -1 / -1; left:0; top:8px; z-index:2; }
+.gameView > .backGame{ position:absolute; grid-area:auto; left:0; top:8px; z-index:2; }
 
 /* the ნარდი room picker draws its own dice and draughtsmen */
 .gArt{ height:52px; display:flex; align-items:center; justify-content:center; gap:4px; font-size:30px; }

@@ -368,9 +368,9 @@
   }
 
   function finish() {
-    if (g.winner === null) { showResult("ფრე", "დიდხანს არავის არაფერი წაუღია."); return; }
+    if (g.winner === null) { showResult("ფრე", "დიდხანს არავის არაფერი წაუღია.", "draw"); if (Sound) Sound.play("score"); return; }
     const won = g.winner === ME;
-    showResult(won ? "მოიგე!" : "წააგე", g.log);
+    showResult(won ? "მოიგე!" : "წააგე", g.log, won);
     if (Sound) Sound.play(won ? "win" : "lose");
     if (won && window.Fx) Fx.confetti();
   }
@@ -404,9 +404,10 @@
     });
   }
 
-  function showResult(title, text) {
+  function showResult(title, text, how) {
     document.getElementById("resTitle").textContent = title;
     document.getElementById("resText").textContent = text || "";
+    if (window.Fx) Fx.result(document.querySelector("#resultOverlay .modal"), how);
     document.getElementById("resultOverlay").classList.add("show");
   }
 
@@ -570,9 +571,9 @@
     socket.on("matchOver", (m) => {
       if (window.Versus) Versus.result(lastState, m);
       busy = true; draw();
-      showResult(m.draw ? "ფრე" : m.youWon ? "მოიგე!" : "წააგე", "");
+      showResult(m.draw ? "ფრე" : m.youWon ? "მოიგე!" : "წააგე", "", m.draw ? "draw" : !!m.youWon);
       if (m.youWon && window.Fx) Fx.confetti();
-      if (Sound) Sound.play(m.youWon ? "win" : "lose");
+      if (Sound) Sound.play(m.draw ? "score" : m.youWon ? "win" : "lose");
     });
     socket.on("opponentLeft", (m) => {
       document.getElementById("msg").textContent =

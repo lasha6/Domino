@@ -54,7 +54,7 @@
     diceLand: "dice", diceDouble: "dice",
     turn: "turn", warn: "warn", boom: "warn", tick: null,
     win: "win", lose: "lose", handWin: "tap", handLose: "tap",
-    score: "tap", tap: "tap", deal: "tap", boardOpen: "place",
+    score: "tap", tap: "tap", deal: "tap", boardOpen: "place", crack: "take",
   };
 
   let attached = false;

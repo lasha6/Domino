@@ -19,7 +19,7 @@
    ===================================================================== */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -306,4 +306,41 @@ test("a phone already launched from the home screen is left alone", () => {
   assert.notEqual(guard, -1, "there is no guard at all");
   assert.ok(guard < fs.indexOf("function ask("),
     "it would still be asking for fullscreen inside a home-screen launch");
+});
+
+test("when a game is over nothing starts until the player says so", () => {
+  /* Reported from a real game: the result was still being read when the next
+     game set itself out. Against the computer every result waits for a button,
+     and beside it there is always a way out. */
+  const read = (f) => readFileSync(new URL("../public/" + f, import.meta.url), "utf8");
+  const nardi = read("nardi.html");
+  const fin = nardi.slice(nardi.indexOf("function finish()"), nardi.indexOf("let resGo"));
+  assert.ok(fin.includes("Nardi.nextRound(g)"));
+  assert.doesNotMatch(fin.slice(0, fin.indexOf("resGo =")), /setTimeout/, "a timer turns the round over");
+  assert.match(fin, /შემდეგი პარტია/);
+  for (const f of ["game.html", "bura.html", "joker.html", "nardi.html", "damka.html"]) {
+    const page = read(f), i = page.indexOf('id="resultOverlay"');
+    const box = page.slice(i, i + 600);
+    assert.match(box, /index\.html'">გასვლა/, f + " has no way out of the result");
+    assert.doesNotMatch(page, /setTimeout\((startMatch|startGame|startRound)\b/, f + " starts a game by itself");
+  }
+});
+
+/* A match that ends in a line of text ends in nothing. Every screen says HOW it
+   ended, and the pictures and the sound that go with it have to be there. */
+test("every game shows how it ended, with a picture and not only a word", () => {
+  const read = (f) => readFileSync(path.join(PUB, f), "utf8");
+  const fx = read("js/fx.js");
+  for (const f of ["game.html", "online.html", "bura.html", "buraonline.html", "joker.html",
+                   "jokeronline.html", "nardi.html", "damka.html"]) {
+    const page = read(f);
+    assert.ok(/Fx\.result\(document\.querySelector\("#resultOverlay \.modal"\)/.test(page), f + " never dresses its result");
+    assert.ok(page.includes("js/fx.js"), f + " does not load fx.js");
+  }
+  const pics = new Set(fx.match(/res-[a-z-]+/g));
+  assert.equal(pics.size, 5);
+  for (const n of pics) assert.ok(existsSync(path.join(PUB, "art", n + ".webp")), n);
+  // the page breaks the tile and the sound cracks at one and the same moment
+  const ms = Number(/BREAKS = (\d+)/.exec(fx)[1]);
+  assert.ok(read("css/ui.css").includes("rsHalfT .75s cubic-bezier(.2,.9,.3,1) ." + ms / 10 + "s"), "the break and its sound have parted");
 });

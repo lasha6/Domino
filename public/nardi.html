@@ -110,7 +110,7 @@
       <h2 id="resTitle">—</h2>
       <p id="resText"></p>
       <div class="modalActions">
-        <button onclick="startMatch()">ახალი თამაში</button>
+        <button id="resBtn" onclick="resGo()">ახალი თამაში</button>
         <button class="alt" onclick="location.href='index.html'">გასვლა</button>
       </div>
     </div>
@@ -1254,27 +1254,36 @@
     const what = g.roundWorth >= 3 ? "კოკა" : g.roundWorth === 2 ? "მარსი" : "";
     if (g.phase === "over") {
       showResult(g.matchWinner === ME ? "მოიგე!" : "წააგე",
-        "ანგარიში " + g.scores[ME] + " : " + g.scores[CPU]);
+        "ანგარიში " + g.scores[ME] + " : " + g.scores[CPU], g.matchWinner === ME);
+      if (Sound) Sound.play(g.matchWinner === ME ? "win" : "lose");
       if (g.matchWinner === ME && window.Fx) Fx.confetti();
       return;
     }
     showResult(won ? "პარტია შენია" : "პარტია კომპიუტერს",
       (what ? what + " — " : "") + "+" + g.roundWorth +
-      " · ანგარიში " + g.scores[ME] + " : " + g.scores[CPU]);
-    setTimeout(async () => {
+      " · ანგარიში " + g.scores[ME] + " : " + g.scores[CPU], won ? "hand" : "handLose");
+    if (Sound) Sound.play(won ? "handWin" : "handLose");
+    if (won && window.Fx) Fx.cheer();
+    /* It waits for the button. A timer used to set the next round out two
+       seconds later, while the player was still looking at how this one ended. */
+    resGo = async () => {
+      if (!Nardi.nextRound(g)) return;       // a second tap on the same button
       hide();
-      Nardi.nextRound(g);
-      draw();
       busy = true; draw();
       await intro(false);
       busy = false; draw();
       if (g.side === CPU) setTimeout(cpuTurn, 500);
-    }, 2200);
+    };
+    document.getElementById("resBtn").textContent = "შემდეგი პარტია";
   }
 
-  function showResult(title, text) {
+  let resGo = () => startMatch();
+  function showResult(title, text, how) {
+    resGo = () => startMatch();
+    document.getElementById("resBtn").textContent = "ახალი თამაში";
     document.getElementById("resTitle").textContent = title;
     document.getElementById("resText").textContent = text || "";
+    if (window.Fx) Fx.result(document.querySelector("#resultOverlay .modal"), how);
     document.getElementById("resultOverlay").classList.add("show");
   }
   const hide = () => document.getElementById("resultOverlay").classList.remove("show");
@@ -1569,7 +1578,7 @@
       if (window.Versus) Versus.result(lastState, m);
       busy = true; draw();
       showResult(m.youWon ? "მოიგე!" : "წააგე",
-        m.scores ? "ანგარიში " + m.scores[ME] + " : " + m.scores[CPU] : "");
+        m.scores ? "ანგარიში " + m.scores[ME] + " : " + m.scores[CPU] : "", !!m.youWon);
       if (m.youWon && window.Fx) Fx.confetti();
       if (Sound) Sound.play(m.youWon ? "win" : "lose");
     });

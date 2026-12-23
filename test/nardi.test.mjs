@@ -830,6 +830,30 @@ test("a six that the ace could still open up is a choice, and waits", () => {
   assert.equal(N.forcedMove(g), null, "it spent a six the player had two uses for");
 });
 
+test("a checker the six has to take off cannot be walked down with the five", () => {
+  /* From a real game: one checker on the six, five already off, a 6-5 thrown.
+     Neither die had another checker to go to, and the game still waited. */
+  for (const variant of ["short", "long"]) for (const theirs of [[[2, 5]], [[21, 2]]]) {
+    const g = set(variant, [[18, 1], [20, 3], [22, 2], [23, 4]], theirs, [5, 6], [5, 0]);
+    assert.deepEqual(N.legalMoves(g), [{ from: 18, die: 6 }], variant);
+    assert.equal(N.move(g, 18, 5, true), false, "the five went first");
+    const a = N.forcedMove(g);
+    assert.deepEqual(a, { from: 18, die: 6 });
+    N.move(g, a.from, a.die, true);
+    assert.deepEqual(N.forcedMove(g), { from: 20, die: 5 }, variant);
+    N.move(g, 20, 5, true);
+    assert.equal(g.off[0], 7);
+  }
+  // the ace may still go to somebody else, so only the six plays itself
+  const g = set("long", [[18, 1], [20, 3], [22, 2]], [[2, 5]], [6, 1], [9, 0]);
+  assert.deepEqual(N.forcedMove(g), { from: 18, die: 6 });
+  N.move(g, 18, 6, true);
+  assert.equal(N.forcedMove(g), null, "it took the ace as well");
+  // the last checker of all still comes off, whatever is thrown
+  const last = set("long", [[18, 1]], [[2, 5]], [6, 5], [14, 0]);
+  assert.ok(N.legalMoves(last).length, "the last checker is stuck");
+});
+
 test("a forced move never costs the player an ending", () => {
   const ends = (g) => {
     const out = new Set();

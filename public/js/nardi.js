@@ -359,6 +359,17 @@
         if (withBig.length) moves = withBig;
       }
     }
+    /* A checker the bigger die has to take off is taken off. With one left on
+       the six and a 6-5 thrown, walking it down with the five so that the six
+       lands on somebody else is not allowed (the player's rule, 2026-12-23) —
+       so there is nothing to choose, and the whole throw plays itself. */
+    if (g.left.length === 2 && g.left[0] !== g.left[1]) {
+      const big = Math.max(g.left[0], g.left[1]);
+      const b = moves.filter((m) => m.die === big);
+      if (b.length === 1 && b[0].from !== BAR && b[0].from + big >= POINTS
+          && atIndex(g, side, b[0].from) === 1)
+        moves = moves.filter((m) => m.die === big || m.from !== b[0].from || m.from + m.die >= POINTS);
+    }
     return moves;
   }
 

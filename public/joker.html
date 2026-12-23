@@ -91,7 +91,10 @@
     <div class="modal">
       <h2 id="resultTitle"></h2>
       <div id="resultBody"></div>
-      <button id="resultBtn">ახალი თამაში</button>
+      <div class="modalActions">
+        <button id="resultBtn">ახალი თამაში</button>
+        <button class="alt" onclick="location.href='index.html'">გასვლა</button>
+      </div>
     </div>
   </div>
 
@@ -401,7 +404,7 @@
       paintChips();
       paintTrick();
       paintHand();
-      paintBar();
+      paintBar(); settleBar();
       if (histOpen) paintHist();
       placeChips();
       /* and what changed since the last drawing is carried there, not swapped */
@@ -548,6 +551,13 @@
 
     /* The row under the table asks whatever the game is waiting for: a trump,
        a bid, or the two questions a joker comes with. */
+    /* Done in the same breath as the drawing: a moment later the cards had been
+       measured against the old table, and the hand leapt when a bid was made. */
+    function settleBar(){
+      const bar = document.getElementById("bar");
+      bar.style.display = bar.children.length ? "" : "none";
+      fitTable();
+    }
     function paintBar(){
       const bar = document.getElementById("bar");
       bar.innerHTML = "";
@@ -557,11 +567,6 @@
       /* Hiding the row changes the height of the table, so everything measured
          against it has to be measured again — the chips were being placed
          against the layout as it stood a moment earlier. */
-      setTimeout(() => {
-        bar.style.display = bar.children.length ? "" : "none";
-        fitTable();
-        placeChips();
-      }, 0);
       const add = (label, fn, cls, off) => {
         const b = document.createElement("button");
         b.className = "bbtn" + (cls ? " " + cls : "");
@@ -795,7 +800,8 @@
       box.appendChild(t);
       const won = TEAMS ? g.winner === Joker.teamOf(g, ME) : g.winner === ME;
       document.getElementById("resultTitle").textContent =
-        won ? (TEAMS ? "🏆 თქვენმა წყვილმა მოიგო!" : "🏆 შენ მოიგე!") : "თამაში დასრულდა";
+        won ? (TEAMS ? "თქვენ მოიგეთ!" : "მოიგე!") : TEAMS ? "წააგეთ" : "წააგე";
+      Fx.result(document.querySelector("#resultOverlay .modal"), won);
       if (won) { Sound.play("win"); Fx.confetti(80, { spread: 0.8 }); } else Sound.play("lose");
       document.getElementById("resultBtn").onclick = () => {
         document.getElementById("resultOverlay").classList.remove("show");

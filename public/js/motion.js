@@ -71,6 +71,13 @@
     c.style.cssText += ";position:absolute;left:0;top:0;margin:0;visibility:visible;animation:none;" +
       "transition:none;font-size:" + st.fontSize + ";width:" + w + "px;height:" + h + "px;" +
       "transform-origin:0 0;transform:scale(" + r.width / w + "," + r.height / h + ")";
+    /* A tile's halves and dots are sized by the hand they lie in; off it they
+       fell back to another size, and the dots jumped as the tile came down. */
+    const from = el.querySelectorAll(".dhalf, .dhalf i");
+    c.querySelectorAll(".dhalf, .dhalf i").forEach((x, i) => {
+      const s = global.getComputedStyle(from[i]);
+      x.style.width = s.width; x.style.height = s.height; x.style.flex = "0 0 auto";
+    });
     return c;
   }
 

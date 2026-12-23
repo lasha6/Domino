@@ -65,7 +65,10 @@
     <div class="modal">
       <h2 id="resultTitle"></h2>
       <p id="resultText"></p>
-      <button id="resultBtn"></button>
+      <div class="modalActions">
+        <button id="resultBtn"></button>
+        <button class="alt" onclick="location.href='index.html'">გასვლა</button>
+      </div>
     </div>
   </div>
 
@@ -400,7 +403,7 @@
       const [a, b] = Bura.roundStanding(g);
       const won = g.roundWinner === 0;
       const title = g.roundWinner == null ? "ყაიმი"
-                  : won ? "🏆 რაუნდი შენია" : "რაუნდი წაგებულია";
+                  : won ? "რაუნდი შენია" : "რაუნდი წაგებულია";
       const text = "ქულა " + a + " : " + b
                  + (g.roundWinner == null ? " — არავინ იწერს"
                     : " · " + Bura.callValue(g.bid.level) + " ქულა");
@@ -408,21 +411,23 @@
         const meWon = g.matchWinner === 0;
         Sound.play(meWon ? "win" : "lose");
         if (meWon) Fx.confetti(80);
-        show("🏆 " + (meWon ? "შენ მოიგე მატჩი!" : "მატჩი წაგებულია"),
-             "ანგარიში " + g.scores[0] + " : " + g.scores[1], "ახალი მატჩი", startMatch);
+        show(meWon ? "მოიგე!" : "წააგე",
+             "ანგარიში " + g.scores[0] + " : " + g.scores[1], "ახალი მატჩი", startMatch, meWon ? "win" : "lose");
         return;
       }
       Sound.play(won ? "handWin" : "handLose");
+      if (won) Fx.cheer();
       show(title, text, "შემდეგი რაუნდი", () => {
         Bura.nextRound(g); sel = []; lastTrick = null; hide(); Motion.forget("bura"); Sound.play("shuffle"); render();
         if (g.turn === 1) setTimeout(cpuLead, PACE.beforeLead); else setMsg("");
-      });
+      }, g.roundWinner == null ? "draw" : won ? "hand" : "handLose");
     }
-    function show(title, text, btn, fn){
+    function show(title, text, btn, fn, how){
       document.getElementById("resultTitle").textContent = title;
       document.getElementById("resultText").textContent = text;
       const b = document.getElementById("resultBtn");
       b.textContent = btn; b.onclick = fn;
+      Fx.result(document.querySelector("#resultOverlay .modal"), how);
       document.getElementById("resultOverlay").classList.add("show");
     }
     function hide(){ document.getElementById("resultOverlay").classList.remove("show"); }

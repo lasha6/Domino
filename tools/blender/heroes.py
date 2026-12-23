@@ -71,9 +71,10 @@ def tile(skin, a, b, m):
     cb.to_mesh(cm)
     cb.free()
     c = add(cm, "dots", dot)
-    cut(o, [box(2.1, .085, .1, None, (0, 0, T / 2 - .055)), c])
+    cut(o, [box(2.1, .10, .1, dot, (0, 0, T / 2 - .055)), c])
     for k in o.modifiers:
-        if k.type == "BOOLEAN" and k.object == c:
+        # the line is inked as the dots are: bare, it vanished whenever the light ran along it
+        if k.type == "BOOLEAN":
             k.material_mode = "TRANSFER"
     pin = lathe([(0, .15), (.10, .14), (.17, .09), (.19, 0)], brass(), 48, (0, 0, T / 2 - .04))
     kids = [o, pin] + [k.object for k in o.modifiers if k.type == "BOOLEAN"]
@@ -125,6 +126,15 @@ def card(col, row, m, thick=.02):
         mt = material("deck", (1, 1, 1, 1), .38, coat=.25)
         t = mt.node_tree.nodes.new("ShaderNodeTexImage")
         t.image = bpy.data.images.load(DECK)
+        # The deck is drawn with its corners cut away; on a solid card what is
+        # behind them is card, not a black notch.
+        import numpy as np
+        px = np.empty(len(t.image.pixels), "f")
+        t.image.pixels.foreach_get(px)
+        px = px.reshape(-1, 4)
+        px[:, :3] = px[:, :3] * px[:, 3:] + np.array((.93, .91, .86), "f") * (1 - px[:, 3:])
+        px[:, 3] = 1
+        t.image.pixels.foreach_set(px.ravel())
         mt.node_tree.links.new(t.outputs[0], mt.node_tree.nodes["Principled BSDF"].inputs["Base Color"])
     me.materials.append(mt)
     o.matrix_world = m

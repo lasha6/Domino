@@ -21,7 +21,7 @@ const Joker = require("../public/js/joker.js");
 const Damka = require("../public/js/damka.js");
 
 const CWD = fileURLToPath(new URL("..", import.meta.url));
-const PORT = 3971, ADDR = `http://127.0.0.1:${PORT}`;
+const PORT = 3997, ADDR = `http://127.0.0.1:${PORT}`;
 let dir, srv; const clients = [];
 before(async () => {
   dir = await mkdtemp(path.join(tmpdir(), "pips-holes-"));

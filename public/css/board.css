@@ -401,8 +401,9 @@ body{
   flex:1 1 0; min-height:0; width:100%;
   display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
 }
-.nmid .barHalf.can{ box-shadow:inset 0 0 0 1px var(--br-hi); }
-.nmid .barHalf.from{ box-shadow:inset 0 0 0 2px var(--br-hi); }
+/* the checker is ringed, not its half of the bar: the button stands on that */
+.nmid .barHalf.can > .chk:last-child{ box-shadow:0 0 0 2px var(--br-hi); border-radius:50%; }
+.nmid .barHalf.from > .chk:last-child{ box-shadow:0 0 0 3px var(--br-hi); border-radius:50%; }
 
 /* ---------------- the points ---------------- */
 .npt{

@@ -25,8 +25,8 @@ const L=92,R=158,M=125,spots={ // pips clear of the big corners
  6:[[L,82],[R,82],[L,180],[R,180],[L,278],[R,278]],7:[[L,82],[R,82],[L,180],[R,180],[L,278],[R,278],[M,131]],
  8:[[L,82],[R,82],[L,180],[R,180],[L,278],[R,278],[M,131],[M,229]],
  9:[[L,72],[R,72],[L,144],[R,144],[L,216],[R,216],[L,288],[R,288],[M,180]],
- 10:[[L,72],[R,72],[L,144],[R,144],[L,216],[R,216],[L,288],[R,288],[M,108],[M,252]]};
-const num=(n,k)=>flip(corner(n,k))+spots[n].map(([x,y])=>pip(k,x,y,46,y>180?180:0)).join("");
+ 10:[[90,72],[150,72],[90,144],[150,144],[90,216],[150,216],[90,288],[150,288],[120,108],[120,252]]}; // "10" is wide: its columns stand closer
+const num=(n,k)=>flip(corner(n,k))+spots[n].map(([x,y])=>pip(k,x,y,n=="10"?42:46,y>180?180:0)).join("");
 const ROBE={s:["#1f3563","#8f1d28"],h:["#9c1b26","#1f3563"],d:["#a8641a","#7c1822"],c:["#1e5a3c","#a8641a"]};
 const st=`stroke="${INK}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"`;
 function court(r,k){
@@ -75,8 +75,12 @@ function court(r,k){
   +`<rect x="8" y="10" width="54" height="106" rx="9" fill="#fbf8ef"/><rect x="178" y="244" width="54" height="106" rx="9" fill="#fbf8ef"/>`+flip(corner(r,k));}
 function ace(k){return flip(corner("A",k))+pip(k,120,180,132)+`<g opacity=".9">${boj(120,k=="d"?180:k=="h"?172:k=="c"?186:188,k=="d"?17:20,GOLD)}</g>`;}
 function boj(x,y,r,f){let o="";for(let i=0;i<7;i++)o+=`<path d="M0 0C${r*.1} ${-r*.5} ${r*.62} ${-r*.62} ${r*.55} ${-r*1.02}C${r*.98} ${-r*.5} ${r*.5} ${-r*.06} 0 0Z" fill="${f}" transform="translate(${x} ${y}) rotate(${i*360/7})"/>`;return o;}
+/* down the side, by the ink of each letter: some hang below the line and some
+   stand above it, and an even step left holes between a few and none between others */
+function down(word,x,y,gap){const c=document.createElement("canvas").getContext("2d");c.font="700 27px 'Noto Sans Georgian','Sylfaen',sans-serif";
+ return [...word].map(ch=>{const m=c.measureText(ch),at=y+m.actualBoundingBoxAscent;y=at+m.actualBoundingBoxDescent+gap;return `<tspan x="${x}" y="${at.toFixed(1)}">${ch}</tspan>`}).join("");}
 function joker(c1,c2){ // the jester whose name the game carries
- const word=`<text x="28" y="34" font-family="'Noto Sans Georgian','Sylfaen',sans-serif" font-weight="700" font-size="27" text-anchor="middle" fill="${c1}">${[..."ჯოკერი"].map((ch,i)=>`<tspan x="28" y="${40+i*25}">${ch}</tspan>`).join("")}</text>`;
+ const word=`<text x="25" y="34" font-family="'Noto Sans Georgian','Sylfaen',sans-serif" font-weight="700" font-size="27" text-anchor="middle" fill="${c1}">${down("ჯოკერი",25,20,6)}</text>`;
  const b=(x,y)=>`<circle cx="${x}" cy="${y}" r="10" fill="url(#bell)" ${st}/><path d="M${x-6} ${y+2}h12M${x} ${y+2}v6" ${st} stroke-width="1.6"/>`;
  return `<defs><radialGradient id="bell" cx=".36" cy=".3"><stop offset="0" stop-color="#fff1c4"/><stop offset=".5" stop-color="${GOLD}"/><stop offset="1" stop-color="#8a5c14"/></radialGradient></defs>${flip(word)}
  <g transform="translate(0 6)"><path d="M78 224C60 238 52 262 56 292L84 270L100 298L120 272L140 298L156 270L184 292C188 262 180 238 162 224Z" fill="${c1}" ${st}/><path d="M120 224V272L140 298L156 270L184 292C188 262 180 238 162 224Z" fill="${c2}" ${st}/>${b(56,298)}${b(100,304)}${b(140,304)}${b(184,298)}

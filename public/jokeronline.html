@@ -399,7 +399,7 @@
       paintChips();
       paintTrick();
       paintHand();
-      paintBar();
+      paintBar(); settleBar();
       if (histOpen) paintHist();
       placeChips();
       /* and what changed since the last drawing is carried there, not swapped */
@@ -596,6 +596,12 @@
       });
     }
 
+    /* in the same breath as the drawing, or the cards are measured against the old table */
+    function settleBar(){
+      const bar = document.getElementById("bar");
+      bar.style.display = bar.children.length ? "" : "none";
+      fitTable();
+    }
     function paintBar(){
       const bar = document.getElementById("bar");
       bar.innerHTML = "";
@@ -606,7 +612,6 @@
         bar.appendChild(b);
         return b;
       };
-      setTimeout(() => { bar.style.display = bar.children.length ? "" : "none"; fitTable(); placeChips(); }, 0);
 
       if (S.stage === "choose" && S.myTurn) {
         setMsg("სამი კარტი გიჭირავს — დაასახელე კოზირი ან ბეზი");
@@ -904,7 +909,8 @@
         t.appendChild(tr);
       });
       box.appendChild(t);
-      document.getElementById("resultTitle").textContent = youWon ? "🏆 შენ მოიგე!" : "თამაში დასრულდა";
+      document.getElementById("resultTitle").textContent = youWon ? "მოიგე!" : "წააგე";
+      Fx.result(document.querySelector("#resultOverlay .modal"), !!youWon);
       if (youWon) { Sound.play("win"); Fx.confetti(80, { spread: 0.8 }); } else Sound.play("lose");
       document.getElementById("handOverlay").classList.remove("show");
       document.getElementById("resultOverlay").classList.add("show");

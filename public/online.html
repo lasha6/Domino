@@ -232,8 +232,8 @@
       if(youWon) Fx.confetti(80, {spread:0.8});
       const t = myTeam != null ? myTeam : S.seat;
       const title = youWon
-        ? (size === 4 ? "🏆 თქვენ მოიგეთ!" : "🏆 შენ მოიგე!")
-        : (size === 4 ? "მოწინააღმდეგე წყვილმა მოიგო" : "მოწინააღმდეგემ მოიგო");
+        ? (size === 4 ? "თქვენ მოიგეთ!" : "მოიგე!")
+        : (size === 4 ? "წააგეთ" : "წააგე");
       showResult(title,
         (scores ? "ანგარიში " + scores[t] + " : " + scores[1 - t] + " · " : "")
         + "" + (c.delta > 0 ? "🪙 +" : "🪙 ") + c.delta
@@ -576,6 +576,7 @@
       const pill = document.getElementById("turnPill");
       const active = (S.seats || []).find(p => p.turn);
       const who = S.myTurn ? "შენი სვლა" : "მოწინააღმდეგის სვლა";
+      pill.classList.toggle("ended", S.phase === "over" || S.phase === "roundEnd");
       if (S.phase === "over")          { pill.textContent = "დასრულდა"; pill.classList.remove("mine"); stopClock(); }
       else if (S.phase === "roundEnd") { pill.textContent = "ხელი დასრულდა"; pill.classList.remove("mine"); stopClock(); }
       else if (S.overtimeLeft != null) {
