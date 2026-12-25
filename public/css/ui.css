@@ -552,8 +552,8 @@ body:has(.roomOverlay.show) .toast{ bottom:auto; top:10px; }
 @media (min-height:421px){ .bhand .card.sel{ transform:translateY(-9px); } }
 
 /* ---------------- how it ended (js/fx.js) ----------------
-   A result is felt before it is read: gold and light for a win, a tile that
-   lands and breaks for a loss, with the colour going out of the table behind
+   A result is felt before it is read: gold and light for a win, the game's own
+   thing breaking for a loss, with the colour going out of the table behind
    it. Same window, same buttons, in every game. */
 .overlay.rs{ transition:opacity .17s ease-out, display .17s allow-discrete; }
 .overlay.rs-win{ background:radial-gradient(75% 90% at 50% 45%, rgba(122,84,18,.50), rgba(10,14,6,.86) 78%); }
@@ -653,6 +653,21 @@ body:has(.roomOverlay.show) .toast{ bottom:auto; top:10px; }
 .rs-lose .p1{ transform-origin:50% 75%; animation:rsHalfB .75s cubic-bezier(.2,.9,.3,1) .46s forwards; }
 @keyframes rsHalfT{ to{ transform:translate(-9%, -3%) rotate(-15deg); } }
 @keyframes rsHalfB{ to{ transform:translate(12%, 3%) rotate(17deg); } }
+/* until then the whole of it stands over its halves, so no crack shows early */
+.rs-lose .p2, .rs-handLose .p2{ animation:rsGone 1ms linear .46s forwards; }
+@keyframes rsGone{ to{ visibility:hidden; } }
+/* paper is lighter than bone: it swings out further, and sheds scraps, not chips */
+.rs-lose.of-bura .p0, .rs-lose.of-joker .p0{ animation-duration:1s; }
+.rs-lose.of-bura .p1, .rs-lose.of-joker .p1{ animation:rsHalfP 1.15s cubic-bezier(.3,.7,.3,1) .46s forwards; }
+@keyframes rsHalfP{ 45%{ transform:translate(15%, 1%) rotate(27deg); } to{ transform:translate(10%, 5%) rotate(15deg); } }
+.rs-lose.of-bura > .rsBit, .rs-lose.of-joker > .rsBit{ background:linear-gradient(135deg, #fff, #ddd6c6); }
+/* a round thing and a cube are as wide as they are high: their halves need more air */
+.rs-lose.of-nardi > .rsThing, .rs-lose.of-damka > .rsThing{ inset:9%; }
+.rs-lose.of-bura > .rsThing, .rs-lose.of-joker > .rsThing{ inset:5%; }
+.rs-lose.of-nardi .p0, .rs-lose.of-damka .p0{ animation-name:rsWideT; }
+.rs-lose.of-nardi .p1, .rs-lose.of-damka .p1{ animation-name:rsWideB; }
+@keyframes rsWideT{ to{ transform:translate(-8%, -9%) rotate(-11deg); } }
+@keyframes rsWideB{ to{ transform:translate(9%, 10%) rotate(10deg); } }
 .rs-handLose .p0{ animation:rsCrackT .3s ease-out .46s forwards; transform-origin:0 60%; }
 .rs-handLose .p1{ animation:rsCrackB .3s ease-out .46s forwards; transform-origin:0 60%; }
 @keyframes rsCrackT{ to{ transform:rotate(-2.4deg); } }

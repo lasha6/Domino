@@ -854,6 +854,24 @@ test("a checker the six has to take off cannot be walked down with the five", ()
   assert.ok(N.legalMoves(last).length, "the last checker is stuck");
 });
 
+test("a six with one checker to take off goes by itself, whatever the two could do", () => {
+  // from a screenshot: 1, 2 and 3 checkers on the four, three and two points, a 6-2
+  for (const variant of ["short", "long"]) for (const dice of [[2, 6], [6, 2]]) {
+    const g = set(variant, [[20, 1], [21, 2], [22, 3]], [[2, 5]], dice, [9, 0]);
+    assert.deepEqual(N.forcedMove(g), { from: 20, die: 6 }, variant);
+    N.move(g, 20, 6, true);
+    assert.equal(N.forcedMove(g), null, "it took the two as well");
+  }
+});
+
+test("the board stays shut while a forced move is on its way", () => {
+  /* doRoll handed the lock back AFTER draw() had shut the board for the forced
+     move, so every checker lit up as if there were something to choose. */
+  const html = readFileSync(new URL("../public/nardi.html", import.meta.url), "utf8");
+  const body = html.slice(html.indexOf("async function doRoll"), html.indexOf("let forcedKey"));
+  assert.doesNotMatch(body, /finally\s*\{[^}]*busy = false/);
+});
+
 test("a forced move never costs the player an ending", () => {
   const ends = (g) => {
     const out = new Set();
@@ -1066,6 +1084,6 @@ test("a throw that goes wrong still gives the lock back", () => {
   const at = screen.indexOf("async function doRoll()");
   assert.notEqual(at, -1);
   const body = screen.slice(at, screen.indexOf("\n  }", at));
-  assert.match(body, /finally \{ busy = false; \}/,
+  assert.match(body, /catch \(e\) \{ busy = false; throw e; \}/,
     "an exception mid-throw leaves the board locked for good");
 });

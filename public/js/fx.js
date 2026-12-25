@@ -1,6 +1,6 @@
 /* =====================================================================
    Celebration effects — confetti and the way a result lands on screen.
-   The things themselves (cup, medal, broken tile) are renders in `art/`,
+   The things themselves (cup, medal, what broke) are renders in `art/`,
    from tools/blender/results.py; what moves and shines is CSS in ui.css.
    ===================================================================== */
 (function (global) {
@@ -37,23 +37,29 @@
      One window for all five games, and five ways for it to feel:
        win       the match — a cup, light behind it, sparks
        hand      one round of it — a medal
-       lose      the match — a tile lands, and breaks
-       handLose  one round of it — the same tile, only cracked
-       draw      two tiles holding each other up                          */
+       lose      the match — the game's own thing lands, and breaks in two
+       handLose  one round of it — the same thing, only cracked
+       draw      two of them leaning together
+     What breaks belongs to the table it broke on: a tile in domino, a die in
+     nardi, a checker in damka, and in the card games a card, which tears.   */
   const KINDS = ["win", "hand", "lose", "handLose", "draw"];
-  const PICS = { win: ["res-win"], hand: ["res-hand"], draw: ["res-draw"],
-                 lose: ["res-lose-t", "res-lose-b"], handLose: ["res-lose-t", "res-lose-b"] };
+  const page = (global.location && global.location.pathname) || "";
+  const GAME = ["nardi", "damka", "joker", "bura"].find((g) => page.includes(g)) || "domino";
+  const PAPER = GAME === "bura" || GAME === "joker";
+  const LOST = ["t", "b", "w"].map((h) => "res-lose-" + GAME + "-" + h);     // two halves, and the whole over them
+  const EVEN = "res-draw-" + (GAME === "damka" || GAME === "bura" ? GAME : "domino");   // the other two never draw
+  const PICS = { win: ["res-win"], hand: ["res-hand"], draw: [EVEN], lose: LOST, handLose: LOST };
   // a word from the table; a single round does not need one
   const WORDS = {
     win: ["ოსტატურად ითამაშე!", "დღეს შენი დღეა!", "მაგიდა შენია!"],
     lose: ["შემდეგი შენი იქნება!", "ოსტატებიც აგებენ", "ბედი შემოტრიალდება"],
     draw: ["ძალები თანაბარია"],
   };
-  const BREAKS = 460;                       // ms until the tile gives way; ui.css keeps the same time
+  const BREAKS = 460;                       // ms until it gives way; ui.css keeps the same time
 
   function art(kind) {
     const box = document.createElement("div");
-    box.className = "rsArt rs-" + kind;
+    box.className = "rsArt rs-" + kind + " of-" + GAME;
     box.setAttribute("aria-hidden", "true");
     const rays = document.createElement("i");
     rays.className = "rsRays";
@@ -115,7 +121,7 @@
       el.classList.add("rs", "rs-" + kind);
     });
     if (kind === "lose" || kind === "handLose")
-      setTimeout(() => { if (global.Sound) global.Sound.play("crack"); }, BREAKS);
+      setTimeout(() => { if (global.Sound) global.Sound.play(PAPER ? "tear" : "crack"); }, BREAKS);
   }
 
   // asked for early, so the cup is there when the window is

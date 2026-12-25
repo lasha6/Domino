@@ -285,6 +285,17 @@ for k in range(9):
 put(y, strike(BONE, TABLE, .3, .8, 1.), .21, .5)
 put(y, strike(BONE, TABLE, .34, .6, .8), .30, .3)
 save("crack", y, .8, .24, .34, .3)
+y = blank(.75)                          # a card torn across: fibres letting go, faster and faster, then the two pieces dropped
+n = int(SR * .34)
+x = np.linspace(0, 1, n)
+g = np.zeros(n)
+g[rng.random(n) < .012 + .05 * x ** 1.5] = 1
+g = conv(g * rng.uniform(.3, 1., n), np.exp(-np.arange(300) / 45) * rng.standard_normal(300))[:n]
+put(y, band(g + rng.standard_normal(n) * .35, 1100, 9000) * np.sin(np.pi * x ** .75) ** .6, 0, .5)
+for at, v in ((.40, .5), (.49, .35)):
+    k = int(SR * .045)
+    put(y, band(rng.standard_normal(k), 400, 3200) * np.exp(-np.arange(k) / SR / .008), at, v)
+save("tear", y, .7, .14, .22, .2)
 
 # the long ones travel as mp3; a knock stays a wav, because an mp3 has a few
 # hundredths of silence in front of it and a knock that is late is a bug

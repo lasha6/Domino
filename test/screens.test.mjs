@@ -337,8 +337,13 @@ test("every game shows how it ended, with a picture and not only a word", () => 
     assert.ok(/Fx\.result\(document\.querySelector\("#resultOverlay \.modal"\)/.test(page), f + " never dresses its result");
     assert.ok(page.includes("js/fx.js"), f + " does not load fx.js");
   }
-  const pics = new Set(fx.match(/res-[a-z-]+/g));
-  assert.equal(pics.size, 5);
+  /* What breaks is the thing the game is played with. A domino falling apart
+     over a draughts board made the player laugh, and not in the right place. */
+  const pics = ["res-win", "res-hand", "res-draw-domino", "res-draw-damka", "res-draw-bura"];
+  for (const g of ["domino", "nardi", "damka", "bura", "joker"]) {
+    for (const h of ["w", "t", "b"]) pics.push(`res-lose-${g}-${h}`);
+    if (g !== "domino") assert.ok(fx.includes(`"${g}"`), g + " would break a domino");
+  }
   for (const n of pics) assert.ok(existsSync(path.join(PUB, "art", n + ".webp")), n);
   // the page breaks the tile and the sound cracks at one and the same moment
   const ms = Number(/BREAKS = (\d+)/.exec(fx)[1]);

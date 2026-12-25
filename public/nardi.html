@@ -833,7 +833,8 @@
        own roll with nothing lit, and at a dead board when nothing could move. */
     busy = false;
     draw();                       // and if the turn has passed, draw() wakes the computer
-    } finally { busy = false; }      // the lock comes back however this ends
+    // only if it broke: draw() may have shut the board again for a forced move
+    } catch (e) { busy = false; throw e; }
   }
 
   /* Dice in hand that the board will not take are thrown away for the player.

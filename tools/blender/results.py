@@ -1,20 +1,21 @@
-"""What a match ends with: the cup, the medal for a single round, the tile that
-broke, and two tiles holding each other up when nobody won.
+"""What a match ends with: the cup, the medal for a single round, and for a loss
+the game's OWN thing in two - a tile in domino, a die in nardi, a checker in
+damka, a card in the card games. A draw is two of them leaning together.
 
-    blender -b --factory-startup -P tools/blender/results.py -- <out> [names]
+    blender -b --factory-startup -P tools/blender/results.py -- <out> <cards.png> [names]
 
-The broken tile is two pictures taken by one camera, so laid over each other
-they are a whole tile: the page lets it land, and only then lets it part.
+A broken thing is three pictures taken by one camera - whole, and its two
+halves - so one can stand in for the others: the page lets it land, and only then lets it part.
 """
 import sys, os, types
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import common
 common.SY = 1.
-_argv, sys.argv = sys.argv, sys.argv[:sys.argv.index("--") + 2] + ["cards.png", "none"]
+_argv, sys.argv = sys.argv, sys.argv[:sys.argv.index("--") + 2] + [sys.argv[sys.argv.index("--") + 2], "none"]
 import heroes                                  # its models; "none" renders nothing
 from heroes import *
 sys.argv = _argv
-ONLY = sys.argv[sys.argv.index("--") + 2:]
+ONLY = sys.argv[sys.argv.index("--") + 3:]
 
 
 def gold(name="gold", rough=.17):
@@ -113,15 +114,16 @@ def broken(half):
     k = poly(CRACK + [(1.6, far), (-1.6, far)], 3., raw, (0, 0, -1.5))
     k.parent = e
     k.hide_render = True
-    m = o.modifiers.new("half", "BOOLEAN")
-    m.operation, m.solver, m.object, m.material_mode = "INTERSECT", "EXACT", k, "TRANSFER"
-    o.modifiers.new("wn2", "WEIGHTED_NORMAL")
+    if half != "w":
+        m = o.modifiers.new("half", "BOOLEAN")
+        m.operation, m.solver, m.object, m.material_mode = "INTERSECT", "EXACT", k, "TRANSFER"
+        o.modifiers.new("wn2", "WEIGHTED_NORMAL")
     for c in e.children:                       # the pin stays with the upper half
         if half == "b" and c.name.startswith("lathe"):
             c.hide_render = True
     lit(4.4)
     lens((0, 0, 0), (0, -17, 1.2), 92, (560, 900))
-    render(f"res-lose-{half}.png")
+    render(f"res-lose-domino-{half}.png")
 
 
 def level():
@@ -132,9 +134,106 @@ def level():
     tile("obsidian", 5, 5, place(x + .02, 0, 0, 86) @ Matrix.Rotation(math.radians(a), 4, "Z"))
     lit(5)
     lens((0, 0, 0), (0, -17, 1.6), 80, (900, 800))
-    render("res-draw.png")
+    render("res-draw-domino.png")
 
 
-for n, f in dict(win=cup, hand=medal, lose=lambda: (broken("t"), broken("b")), draw=level).items():
+def split(objs, half, k, raw):
+    """Keep one side of a crack that runs across the picture, whatever the thing is."""
+    if half == "w":
+        return
+    bpy.context.view_layer.update()
+    line = [(x * k, (y + .60) * k) for x, y in CRACK]
+    line[0], line[-1] = (-9, line[0][1]), (9, line[-1][1])
+    far = 9. if half == "t" else -9.
+    c = poly(line + [(9, far), (-9, far)], 12., raw, name="knife")
+    c.matrix_world = place(0, 6, 0, 90)
+    c.hide_render = True
+    for o in objs:
+        m = o.modifiers.new("half", "BOOLEAN")
+        m.operation, m.solver, m.object, m.material_mode = "INTERSECT", "EXACT", c, "TRANSFER"
+
+
+def disc(c, m):
+    """A checker, and the meshes it is made of."""
+    before = set(bpy.data.objects)
+    _, b = pieces.turned(c)
+    pieces.grapes(pieces.H - .03, b, 1.12)
+    new = [o for o in bpy.data.objects if o not in before]
+    group(new, m @ Matrix.Scale(3.6, 4) @ Matrix.Translation((0, 0, -pieces.H / 2)))
+    return new
+
+
+def broken_checker(half):
+    reset(256)
+    new = disc("w", place(0, 0, 0, 80, 0, -12))
+    split(new, half, 1.35, material("raw", srgb("#d2b98a"), .85, bump=.9, bscale=9))
+    lit(4)
+    lens((0, 0, 0), (0, -17, 1.4), 120, (800, 800))
+    render(f"res-lose-damka-{half}.png")
+
+
+def broken_die(half):
+    reset(256)
+    d = pieces.build_die("bone")
+    q = Vector(pieces.UP[1]).rotation_difference(Vector((0, -1, 0))).to_matrix().to_4x4()
+    d.matrix_world = place(0, 0, 0, 24, 0, 0) @ place(0, 0, 0, 0, 0, 30) @ q @ Matrix.Scale(2.7, 4)
+    split([d], half, 1.45, material("raw", srgb("#dcc79c"), .85, bump=.9, bscale=6))
+    lit(4.4)
+    lens((0, 0, 0), (0, -17, 1.0), 118, (800, 800))
+    render(f"res-lose-nardi-{half}.png")
+
+
+def torn_card(name, col, row, half):
+    """Paper does not snap: it tears, and one side keeps a white lip of the other."""
+    reset(256)
+    m = place(0, 0, 0, 88)
+    raw = material("raw", srgb("#fffdf6"), .9)
+    o = card(col, row, m, .03)
+    split([o], half, 1.0, raw)
+    if half == "t":
+        lip = card(col, row, m @ Matrix.Translation((0, 0, -.02)), .015)
+        lip.data.materials.clear()
+        lip.data.materials.append(raw)
+        bpy.context.view_layer.update()
+        line = [(x, y + .60 - .085 - .035 * math.sin(i * 2.7)) for i, (x, y) in enumerate(CRACK)]
+        k = poly(line + [(1.6, 9), (-1.6, 9)], 12., raw, name="knife")
+        k.matrix_world = place(0, 6, 0, 90)
+        k.hide_render = True
+        b = lip.modifiers.new("half", "BOOLEAN")
+        b.operation, b.solver, b.object = "INTERSECT", "EXACT", k
+    lit(4)
+    lens((0, 0, 0), (0, -17, .6), 130, (640, 900))
+    render(f"res-lose-{name}-{half}.png")
+
+
+def level_damka():
+    reset(256)
+    disc("w", place(-1.72, 0, 0, 80, 0, -14))
+    disc("b", place(1.72, 0, 0, 80, 0, 14))
+    lit(4.6)
+    lens((0, 0, 0), (0, -17, 1.6), 84, (900, 600))
+    render("res-draw-damka.png")
+
+
+def level_bura():
+    reset(256)
+    a = 13
+    for s, r in ((-1, 0), (1, 1)):
+        card(8, r, place(s * 1.34, .05 * s, 0, 86) @ Matrix.Rotation(math.radians(a * s), 4, "Z"), .03)
+    lit(4)
+    lens((0, 0, 0), (0, -17, 1.2), 110, (900, 800))
+    render("res-draw-bura.png")
+
+
+both = lambda f, *a: [f(*a, h) for h in ("w", "t", "b")]      # whole, top, bottom
+JOBS = {
+    "win": cup, "hand": medal,
+    "domino": lambda: (both(broken), level()),
+    "damka": lambda: (both(broken_checker), level_damka()),
+    "nardi": lambda: both(broken_die),
+    "bura": lambda: (both(torn_card, "bura", 8, 1), level_bura()),
+    "joker": lambda: both(torn_card, "joker", 10, 0),
+}
+for n, f in JOBS.items():
     if not ONLY or n in ONLY:
         f()

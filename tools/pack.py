@@ -35,10 +35,12 @@ def save(im, name, q=86):
     im.save(os.path.join(OUT, name + ".webp"), quality=q, method=6, alpha_quality=92)
 
 
-# what a match ends with. The two halves of the broken tile keep one frame, so
-# that laid over each other they are the tile it was.
+# what a match ends with. A broken thing and its two halves keep one frame, so
+# that laid over each other they are the thing it was.
 def endings():
-    for names, w in ((("res-win",), 420), (("res-hand",), 340), (("res-draw",), 420), (("res-lose-t", "res-lose-b"), 220)):
+    for names, w in ((("res-win",), 420), (("res-hand",), 340), *(((f"res-draw-{g}",), 420) for g in ("domino", "damka", "bura")),
+                     *((tuple(f"res-lose-{g}-{h}" for h in "wtb"), w) for g, w in
+                       dict(domino=220, nardi=330, damka=330, bura=270, joker=270).items())):
         ims = [load(f"results/{n}.png") for n in names]
         bb = [im.getchannel("A").point(lambda v: 255 * (v > 6)).getbbox() for im in ims]
         box = [min(b[0] for b in bb) - 4, min(b[1] for b in bb) - 4, max(b[2] for b in bb) + 4, max(b[3] for b in bb) + 4]
